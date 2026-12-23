@@ -264,6 +264,32 @@ canvas {
   background: var(--cork);
 }
 
+#key {
+  display: flex;
+  gap: 1.25rem;
+  padding-left: calc(var(--thumb) / 2);
+  font-size: 0.95rem;
+  line-height: 1.2;
+  color: var(--mist);
+}
+
+#key span::before {
+  content: '';
+  display: inline-block;
+  height: 0.65rem;
+  margin-right: 0.4rem;
+}
+
+#key .war::before {
+  width: 1rem;
+  background: var(--madder);
+}
+
+#key .chapter::before {
+  width: 2px;
+  background: var(--mist);
+}
+
 #controls {
   display: flex;
   align-items: center;
@@ -408,6 +434,17 @@ h2:focus {
   border-color: var(--foam);
 }
 
+@container (max-width: 650px) {
+  form label {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  form button {
+    padding-inline: 0.6rem;
+  }
+}
+
 @container (max-width: 610px) {
   #tribes {
     width: 100%;
@@ -484,12 +521,21 @@ h2:focus {
     text-align: right;
   }
 
-  form label {
-    position: absolute;
-    clip-path: inset(50%);
+  header {
+    flex-wrap: wrap;
+  }
+
+  /* The surprise sits by the title, so the seed gets a row with room to read it. */
+  form {
+    display: contents;
   }
 
   form input {
-    width: 6rem;
+    order: 1;
+    flex: 1 1 12rem;
+  }
+
+  form button:not(#surprise) {
+    order: 1;
   }
 }

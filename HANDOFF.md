@@ -21,9 +21,9 @@ The full plan is in `PLAN.md`. Do one step per session.
 - Vivid lines are told once per world, then the `plain` ones are used.
 
 ## Shipped: step 2, the island (2026-12-23, branch `step-2-island`)
-- `npm run dev` opens the page. The seed is in the address (`?seed=one`) and in the box at the top.
+- `npm run dev` opens the page. The seed is in the address (`?seed=one`) and in the box at the top. "Surprise me" makes one up.
 - The island in a bottle, drawn in code: sea, land, rivers, forests, towns, fields, walls, wonders, ruins. Drought yellows the land. Raids burn, floods leave water, plagues leave graves.
-- Play, pause, three speeds (1, 4 and 16 years a second) and a timeline. Red on the timeline is war, the lines are chapters. Arrow keys on the timeline step a year, space plays.
+- Play, pause, three speeds (1, 4 and 16 years a second) and a timeline. A caption explains its marks. Arrow keys on the timeline step a year, space plays.
 - A town or ruin opens its story up to the year shown. A town rebuilt on a ruin continues the same story. With nothing open, the page lists what happened lately.
 - The text chronicle prints exactly what it did before.
 

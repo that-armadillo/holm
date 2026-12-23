@@ -1,3 +1,4 @@
+import { NAME_STYLES } from '../data/names.ts'
 import { YEARS } from '../sim/simulate.ts'
 import { ART_H, ART_W } from './bottle.ts'
 import { Painter } from './draw.ts'
@@ -239,6 +240,19 @@ function fit(): void {
   show()
 }
 
+/** Two made-up town names, so the seed is easy to say to a friend. */
+function surprise(): string {
+  const pick = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length)]!
+  const word = () => {
+    const { starts, ends } = pick(NAME_STYLES).towns
+    return (pick(starts) + pick(ends)).toLowerCase()
+  }
+  return `${word()} ${word()}`
+}
+
+find('#surprise').addEventListener('click', () => {
+  location.search = String(new URLSearchParams({ seed: surprise() }))
+})
 scrub.addEventListener('input', () => {
   year = Number(scrub.value)
   owed = 0
