@@ -1,0 +1,621 @@
+/**
+ * Everything the chronicle can say, and how hard each event hits.
+ *
+ * `text` is grouped by what caused the event. The renderer looks for the
+ * event's own key first ("burned", "repelled"), then the type of its first
+ * cause ("famine", "raid"), then "any". Events with no cause on the island
+ * (weather, old age) use "none", which must say why in its own words.
+ *
+ * Placeholders: {town} where it happened, {tribe} who did it, {foe} the other
+ * tribe, {tribeFolk} and {foeFolk} the same without "the", {ruler} the
+ * tribe's ruler, {cause} the first cause with its year, plus anything the rule
+ * passes in `vars`. {what} is the cause without its year, for sentences that
+ * already say how long ago it was.
+ *
+ * A vivid line is told once per world. After that "plain" is used, or
+ * "<key>:plain" for events with their own key, and these may repeat.
+ *
+ * To add an event: add an entry here, then a rule in src/sim/rules.ts.
+ */
+export interface EventDef {
+  /**
+   * Noun phrase used when a later event looks back at this one. The part in
+   * [brackets] is dropped when both happened in the same town.
+   */
+  ref: string
+  /** 1 is background (shown only if it led somewhere), 3 always matters. */
+  weight: 1 | 2 | 3
+  /** Added to the ledgers that drive later events. See `record` in world.ts. */
+  effects?: {
+    /** Anger of the town against its own ruler. */
+    unrest?: number
+    /** Same, for every town of the tribe. */
+    unrestAll?: number
+    /** The tribe's confidence. Builds wonders. */
+    pride?: number
+    /** What {foe} now holds against {tribe}. */
+    grudge?: number
+    /** Both tribes tire of war. */
+    weariness?: number
+  }
+  /** Chapter title, if this event is big enough to name an age. */
+  chapter?: string
+  text: Record<string, string[]>
+}
+
+const defs = {
+  landing: {
+    ref: 'the landing[ at {town}]',
+    weight: 3,
+    effects: { pride: 1 },
+    text: {
+      none: [
+        '{tribe}, {temperament}, came ashore at {town}. They {origin}. {ruler} was first out of the boat, and so {ruler} was in charge.',
+        'On the far side of the island, the boats of {tribe} grounded at {town}. These were a people {temperament}. They {origin}. They chose {ruler} to lead them, mostly for being awake.',
+      ],
+    },
+  },
+  settle: {
+    ref: 'the founding[ of {town}]',
+    weight: 2,
+    effects: { pride: 0.5 },
+    text: {
+      smite: ['{founder} would not sleep another night in {from} after {cause}. A third of the town felt the same. They founded {town}, and kept the roofs low.'],
+      plain: [
+        '{founder} led settlers out of {from} and founded {town}.',
+        '{town} was founded by {founder} and some forty others from {from}.',
+        'Smoke went up from a new hearth. It was {founder}, from {from}, and the place was called {town}.',
+      ],
+      'ruins:plain': [
+        '{founder} of {from} settled the ruins of {oldtown}, empty since {cause}.',
+      ],
+      famine: [
+        '{founder} led the hungry out of {from} and stopped where the soil was dark. They called it {town}. Nobody who had lived through {cause} wanted to be far from a field again.',
+        'After {cause}, {from} could not feed everyone and said so. Those who drew the short straws founded {town}.',
+      ],
+      boom: [
+        'Fat years make crowded houses. Because of {cause}, {from} had more children than beds, and {founder} took the younger ones to found {town}.',
+        '{from} had grown rich and loud since {cause}. {founder} wanted quiet, walked until there was some, and founded {town}.',
+      ],
+      flood: ['{founder} had lost a house to {cause} and would not build on that bank again. {town} was founded on better ground.'],
+      plague: ['Some would not go back into the houses after {cause}. {founder} led them away from {from}, and they founded {town} where nobody had died yet.'],
+      raid: ['{founder} had watched {cause} and wanted a place with a view of whoever was coming. That place was {town}.'],
+      peace: ['With {cause} still holding, it was safe to live out of earshot. {founder} left {from} and founded {town}.'],
+      ruler: [
+        '{founder} had expected to rule after {cause}, and did not. {founder} left {from} with forty followers and founded {town} instead.',
+        'After {cause} the lands were divided, and {founder} got the part nobody had seen yet. It turned out to be good. {founder} called it {town}.',
+      ],
+      depose: ['After {cause}, not everyone could look their neighbours in the eye. {founder} took the ones who could not and founded {town}.'],
+      ruins: [
+        'People from {from} came upon the place where {oldtown} had stood, silent since {cause}. The hearthstones were still there. {founder} lit the first fire, and they used the old name.',
+        '{founder} of {from} cleared the brambles from {oldtown}, empty since {cause}, and found the wells still sweet. It was {town} again.',
+      ],
+      any: [
+        '{from} had filled its valley. {founder} walked a few days on and founded {town}. It all came from {cause}, when nobody had thought to leave room.',
+        '{founder} left {from} with two cows and a grievance about hedges, and founded {town}. Since {cause}, the good plots had all been taken.',
+        '{founder} lost a bet in {from} and had to spend a winter alone on the far side of the hills. In spring {founder} refused to come back. Others followed, and that was {town}.',
+        'Two families in {from} had not spoken since {cause}. One of them finally moved. {founder} led them, and they named the new place {town}.',
+        '{founder} followed a strayed ewe for two days and found it standing in the best grass on the island. {town} was founded around it. {from}, crowded since {cause}, was glad of the room.',
+      ],
+    },
+  },
+  boom: {
+    ref: 'the fat years[ at {town}]',
+    weight: 1,
+    effects: { pride: 2 },
+    text: {
+      plain: [
+        '{town} had {years} fat years.',
+      ],
+      none: ['Mild winters and rain at the right hour: for {years} years {town} could do no wrong. {tribe} began to think this was their own doing.'],
+      flood: ['The river had left black silt on every field in {cause}. {town} now grew barley taller than its children, {years} years running.'],
+      peace: ['Because of {cause}, nobody trampled the fields. {town} had {years} fat years, and {tribe} got used to them.'],
+      any: ['{town} had {years} fat years, and {tribe} got used to them.'],
+    },
+  },
+  drought: {
+    ref: 'the drought',
+    weight: 1,
+    chapter: 'The Dry Years',
+    text: {
+      plain: [
+        'The rains failed again, for {years} years.',
+        '{years} years of drought began.',
+      ],
+      none: [
+        'The wind sat in the east and would not move. It brought no rain for {years} summers.',
+        'The swallows left in June. {years} dry years followed.',
+        'The sky was blue for so long that people came to hate the colour. It lasted {years} years.',
+        'The snow failed on the high ground, so the streams failed too. The drought lasted {years} years.',
+        'A dry spring, then a dry year, then {years} of them. Wells that had never been measured were measured daily.',
+      ],
+      wonder: ['The hills had been stripped of timber for {work}, and the clouds no longer stopped there. The rains failed for {years} years.'],
+    },
+  },
+  famine: {
+    ref: 'the famine[ at {town}]',
+    weight: 2,
+    effects: { unrest: 3, pride: -1 },
+    chapter: 'The Hunger at {town}',
+    text: {
+      plain: [
+        'Because of {cause}, {dead} starved in {places}.',
+        '{cause} brought famine to {places}. {dead} died.',
+        '{dead} died of hunger in {places} after {cause}.',
+      ],
+      drought: [
+        '{cause} emptied the barns. In {places} they ate the seed corn, and {dead} people died.',
+        'Famine in {places}, because of {cause}. {dead} died. The old went without so that the young need not, and then the young went without.',
+        'They boiled harness leather in {places} because of {cause}. {dead} died, and no dog was seen for years.',
+        '{places} went hungry after {cause}. People were polite about it until midwinter. {dead} died.',
+        'After {cause} the mothers of {places} gave out the grain by the spoon. {dead} died all the same, and the spoons were kept.',
+        'The third bad harvest is the one that kills. After {cause}, {dead} were buried in {places}.',
+      ],
+      raid: [
+        'The grain had gone up in smoke in {cause}. That winter {places} starved, and {dead} died of a fire already out.',
+        'What the raiders had not carried off they had burned. Because of {cause}, {dead} people starved in {places}.',
+      ],
+      flood: ['The barns had stood in water since {cause}, and the grain sprouted in the sacks. {dead} starved in {places}.'],
+      smite: ['The winter stores had burned with everything else. Because of {cause}, {dead} people starved in {places}. Some of them had thanked the sky for missing them.'],
+      migrate: ['{town} had opened its doors after {cause}, and there was not enough for guests and family both. {dead} died.'],
+      boom: ['The good years ended, as they do. {town} had fed itself on {cause} and built houses to match. Now {dead} starved.'],
+      any: ['{town} had been growing ever since {cause}, and its fields had not. One poor harvest was enough. {dead} died.'],
+    },
+  },
+  plague: {
+    ref: '{plague}[ at {town}]',
+    weight: 2,
+    effects: { unrest: 2, pride: -1, weariness: 1.5 },
+    chapter: 'The Years of {plague}',
+    text: {
+      plain: [
+        '{plague} came to {places} and took {dead}. People traced it to {cause}.',
+        '{dead} died of {plague} in {places}.',
+      ],
+      trade: [
+        '{plague} came to {town} in a bale of {foeFolk} wool, by the road opened with {cause}. {dead} died in {places}. {tribe} drew the obvious conclusion about {foe}.',
+        'Trade carries more than goods. {plague} followed the carts, thanks to {cause}, and killed {dead} in {places}. People said {foe} had known.',
+      ],
+      famine: [
+        'Hunger opens the door and sickness walks in. {town} was still thin from {cause} when {plague} arrived. {dead} died in {places}.',
+        '{plague} found {town} weakened by {cause}. {dead} died in {places}. There was no one strong enough to dig, so they used the root cellars.',
+      ],
+      migrate: ['{cause} had put nine sleepers in every room. By autumn {plague} was in {town}, and {dead} were dead in {places}.'],
+      any: ['{town} had been getting more crowded and less clean since {cause}. {plague} took {dead} in {places}.'],
+    },
+  },
+  flood: {
+    ref: 'the flood[ at {town}]',
+    weight: 1,
+    effects: { unrest: 1 },
+    text: {
+      plain: [
+        'The river flooded {town} and drowned {dead}.',
+        '{town} was flooded. {dead} died.',
+      ],
+      wonder: [
+        'With the slopes above it felled for {work}, nothing held the rain. The river came through {town} at night and took {dead} people and the lower street.',
+      ],
+      none: [
+        'Snow lay late and melted in a week. The river came through {town} and took {dead} people, along with every bridge.',
+        'Eleven days of rain, and then the river moved. It went through the middle of {town}. {dead} drowned.',
+      ],
+    },
+  },
+  migrate: {
+    ref: 'the coming of the {from} people[ to {town}]',
+    weight: 1,
+    effects: { unrest: 1 },
+    text: {
+      plain: [
+        '{number} people left {from} for {town} because of {cause}.',
+      ],
+      'welcome:plain': [
+        '{foe} let {number} people from {from} settle in {town} after {cause}.',
+      ],
+      welcome: ['{number} people left {from} because of {cause}, and walked to {town}, though it belonged to {foe}. {foe} let them in. It was remembered to their credit.'],
+      any: [
+        '{number} people left {from} because of {cause}. {town} took them in and complained about it.',
+        'After {cause}, {number} walked from {from} to {town} with their doors on their backs. Timber was dear.',
+      ],
+    },
+  },
+  abandon: {
+    ref: 'the emptying[ of {town}]',
+    weight: 3,
+    effects: { pride: -2 },
+    text: {
+      plain: [
+        '{town} was abandoned after {age} years because of {cause}. The last {number} went to {to}.',
+      ],
+      razed: ['{tribe} left nothing standing in {town}. It was settled business from {cause}, they said. Those who got away did not go back.'],
+      any: [
+        'By the end there were {number} people in {town}. They put out their fires and left for {to}. {cause} had finished the place, and everyone but these had admitted it sooner.',
+        '{town} was given up, {age} years after it was founded. There had been too few hands since {cause}. The last {number} carried the door of the hall to {to} and hung it there.',
+      ],
+    },
+  },
+  dispute: {
+    ref: 'the quarrel over {matter}',
+    weight: 2,
+    effects: { grudge: 3 },
+    chapter: 'The Quarrel over {matter}',
+    text: {
+      plain: [
+        '{town} and {foeTown} quarrelled over {matter}. {tribe} got the better of it.',
+        'The quarrel this time was over {matter}. {town} won it, {foeTown} lost it, and {foe} did not forget.',
+      ],
+      drought: [
+        '{town} and {foeTown} had always shared {matter}. Because of {cause} there was no longer enough to share. {tribe} took it all and posted a guard.',
+      ],
+      settle: [
+        '{tribe} and {foe} had left each other alone until {cause} put their goats on the same hill. Now {town} and {foeTown} both claimed {matter}. A herder of {foe} lost a hand over it.',
+        'Since {cause}, {town} and {foeTown} could see each other\'s smoke. They fell out over {matter}. {tribe} got it. {foe} counted the days.',
+      ],
+      any: [
+        '{town} and {foeTown} fell out over {matter}. It went back to {cause}, or so {tribe} argued while moving the markers at night.',
+      ],
+    },
+  },
+  trade: {
+    ref: 'the pact between {town} and {foeTown}',
+    weight: 2,
+    effects: { pride: 0.5 },
+    text: {
+      plain: [
+        '{town} and {foeTown} opened a road and began to trade. It was the first good news since {cause}.',
+        '{tribe} and {foe} made a pact, and carts went between {town} and {foeTown}.',
+      ],
+      famine: [
+        '{town} was hungry after {cause}, and {foeTown} had grain. {ruler} went in person to ask. {foe} said yes, and wrote down how much.',
+      ],
+      boom: ['{town} had more than it could eat after {cause}. {tribe} carted the rest to {foeTown} and came home with iron, salt and new swear words.'],
+      peace: ['{cause} had lasted long enough to be believed. {town} and {foeTown} opened a road between them and charged each other for using it.'],
+      any: [
+        'A trader from {town} got lost, was fed in {foeTown}, and went back the next year on purpose. {tribe} and {foe} made a pact. Before {cause} there had been no road that way.',
+      ],
+    },
+  },
+  debt: {
+    ref: 'the unpaid grain of {town}',
+    weight: 2,
+    effects: { grudge: 3.5 },
+    chapter: 'The Unpaid Grain',
+    text: {
+      plain: [
+        '{foe} asked {town} to pay what it had owed since {cause}. {ruler} refused.',
+      ],
+      famine: [
+        '{foe} had lent {tribe} grain after {cause}, and now asked for it back. {ruler} remembered it as a gift.',
+      ],
+      any: [
+        '{foe} brought their tally sticks to {town}. By their count {tribe} had been in debt ever since {cause}. {ruler} burned the sticks to warm the guests.',
+      ],
+    },
+  },
+  feud: {
+    ref: 'the war begun over {over}',
+    weight: 3,
+    effects: { unrestAll: 0.3 },
+    chapter: 'The War over {over}',
+    text: {
+      smite: ['Someone had to be to blame for {cause}, and the sky was out of reach. {ruler} said that {foe} had called it down, and led {tribe} to war.'],
+      plain: [
+        '{ruler} led {tribe} to war against {foe}. The reason was {cause}.',
+        'There was war again. {tribe} began it, under {ruler}, because of {cause}.',
+      ],
+      dispute: ['{ruler} called up every {tribeFolk} who could carry a spear. The reason given was {cause}, which had not improved with keeping. It was war with {foe}.'],
+      conquest: ['{tribe} had set a place at every feast for {cause}, and left it empty. Now {ruler} declared war on {foe} to fill it.'],
+      raid: ['{tribe} had not forgotten {cause}. {ruler} read out the names of the dead, all of them, and by the end it was war with {foe}.'],
+      debt: ['{ruler} said that a debt could be collected in more than one way. Because of {cause}, {tribe} went to war with {foe}.'],
+      plague: ['{tribe} still blamed {foe} for {cause}. {ruler} did not need proof, only spears, and there were enough of those.'],
+      wonderlost: ['There was a bare patch of ground where {tribe} still took off their hats. {ruler} pointed at it and declared war on {foe} for {cause}.'],
+      any: [
+        '{ruler} had the drums brought out for {cause}. Nobody had thought {ruler} would really use them. {tribe} marched on {foe}.',
+        'Because of {cause}, {ruler} led {tribe} to war against {foe}.', '{ruler} of {tribe} declared war on {foe}. Ask anyone why and they said the same thing: {cause}.',
+      ],
+    },
+  },
+  raid: {
+    ref: 'the raid[ on {town}]',
+    weight: 2,
+    effects: { unrest: 1.5, pride: 1, grudge: 2.5, weariness: 1 },
+    text: {
+      plain: [
+        '{captain} of {from} raided {town} for {cause}. {dead} died.',
+        '{tribe} raided {town}. {dead} died. It was for {cause}.',
+        '{town} was raided again, by {captain} and the men and women of {from}. {dead} died.',
+      ],
+      'wedding:plain': [
+        '{captain} of {from} burned {town} on a feast day, for {cause}. {dead} died.',
+      ],
+      'captive:plain': [
+        '{captain} of {from} raided {town} for {cause}. {dead} died, and {foeRuler}\'s child {captive} was carried off.',
+      ],
+      'hungry:plain': [
+        '{tribe} raided {town} for its grain, being hungry after {cause}. {dead} died.',
+      ],
+      hungry: [
+        '{tribe} had nothing in the barns after {cause}, so they went to look in other people\'s. {captain} led the raid on {town}. They took the grain first and the silver second. {dead} died.',
+      ],
+      captive: [
+        '{captain} of {from} came over the wall of {town} before dawn, in return for {cause}. {dead} died. They carried off {captive}, {foeRuler}\'s youngest, who had been sent there for the sea air.',
+      ],
+      wedding: ['{town} was holding a wedding when {captain} came from {from} with torches. {dead} died. {tribe} said it was for {cause}. {foe} said there had been children there.'],
+      any: [
+        '{captain} of {from} burned the barns of {town} and killed {dead}. It was for {cause}, and they shouted it, so that nobody would be confused.',
+        '{tribe} crossed the hills by night and set fire to {town}. {dead} died. {captain}, who led them, had lost family in {cause}.',
+        '{captain} led {tribe} against {town} and took the cattle, the bell and the good rope. {dead} died trying to keep them. {cause} was not mentioned until afterwards, but everyone knew.',
+        '{town} was burned on a windless night, so the smoke stood over it for days like a finger. {dead} died. {captain} of {from} had sworn to do it since {cause}.',
+        'At harvest, when every hand was in the fields, {captain} struck {town}. {dead} died with sickles in their hands. {tribe} called it an answer to {cause}.',
+      ],
+    },
+  },
+  repelled: {
+    ref: 'the defeat[ at {town}]',
+    weight: 2,
+    effects: { pride: -1.5, grudge: 0.8, weariness: 1.5 },
+    text: {
+      plain: [
+        '{captain} attacked {town} for {tribe} and was beaten back, with {dead} dead.',
+        '{town} held against {tribe}. {captain} lost {dead} people there.',
+      ],
+      'walls:plain': [
+        '{captain} led {tribe} against the walls of {town} and left {dead} dead below them.',
+        'The walls of {town} held against {tribe}. {dead} died, {captain} among them.',
+      ],
+      walls: [
+        '{captain} of {from} led {tribe} against {town}, and met the wall built after {wallcause}. They had brought no ladders. {dead} of them were buried in the ditch.',
+      ],
+      any: [
+        '{tribe} marched on {town} to avenge {cause}. A goose gave them away. {captain} was killed in the gateway with {dead} others, and {foe} have kept geese ever since.',
+        '{captain} led {tribe} against {town} because of {cause}, took the wrong valley in fog, and arrived tired. {dead} did not come home.',
+        '{town} saw {tribe} coming and did not run. {captain} fell, with {dead} more. {cause} was still not avenged, and now there was more to avenge.',
+      ],
+    },
+  },
+  walls: {
+    ref: 'the walling of {town}',
+    weight: 1,
+    text: {
+      plain: [
+        '{town} walled itself in after {cause}.',
+      ],
+      any: ['{town} built a wall because of {cause}. Every household gave a stone from its own hearth.', 'After {cause}, {town} dug a ditch, then put a wall behind it, then a second gate behind the first.'],
+    },
+  },
+  conquest: {
+    ref: 'the taking[ of {town}]',
+    weight: 3,
+    effects: { unrest: 6, pride: 4, grudge: 6, weariness: 1.5 },
+    chapter: 'The Taking of {town}',
+    text: {
+      plain: [
+        '{captain} took {town} for {tribe}, in answer to {cause}.',
+        '{town} fell to {tribe}. {captain} said it was for {cause}.',
+      ],
+      any: [
+        '{captain} walked into {town} with {tribe} at noon and sat down in the headman\'s chair. {cause} had been answered, {captain} said, and the town was theirs. The headman was allowed to keep the cushion.',
+        '{captain} did not burn {town} this time, but stayed. The town now belonged to {tribe}, in payment for {cause}. {foe} there learned to say good morning in another language, and did not mean it.',
+        '{town} opened its gates to {tribe} after a siege of {days} days. {captain} said {cause} was now paid for. Nobody in {town} had agreed the price.',
+      ],
+    },
+  },
+  peace: {
+    ref: 'the peace of {town}',
+    weight: 3,
+    effects: { pride: 1 },
+    chapter: 'The Peace of {town}',
+    text: {
+      smite: ['Both sides had seen {cause}, and neither wanted to be next. {ruler} and {foeRuler} met at {town} and made peace, looking up often. {term}.'],
+      plain: [
+        '{tribe} and {foe} made peace at {town} after {cause}. {term}.',
+        '{length} years of war ended at {town}. {term}.',
+      ],
+      captive: [
+        '{captive}, carried off as a child in {cause}, was now grown and spoke both languages. {captive} walked between the two camps at {town} and called them all idiots, twice, so that everyone would understand. {tribe} and {foe} made peace. {term}.',
+      ],
+      plague: ['There were too few left to fight. After {cause}, {ruler} and {foeRuler} met at {town}, stood well apart, and made peace. {term}.'],
+      famine: ['Nobody can march on an empty stomach. Because of {cause}, {tribe} and {foe} made peace at {town}. {term}.'],
+      ruler: [
+        'The war had been the old ruler\'s. With {cause}, {ruler} was free to stop it, and did, at {town}. {term}.',
+      ],
+      wonderlost: ['Even {tribe} were ashamed of {cause}. {ruler} came to {town} without a sword and asked what it would cost. {term}.'],
+      any: [
+        'After {cause}, both sides counted who was left. {ruler} and {foeRuler} met at {town}, and the war was over. {term}.',
+        'The war ended at {town}, after {length} years. {cause} had been the last of it that anyone had the heart for. {term}.',
+      ],
+    },
+  },
+  split: {
+    ref: 'the breaking-away of {town}',
+    weight: 3,
+    effects: { pride: -1.5 },
+    chapter: 'Free {town}',
+    text: {
+      smite: ['After {cause}, {leader} told the people of {town} that the sky had cut the rope for them. {town} declared itself free of {ruler}.'],
+      plain: [
+        '{leader} led {town} out of {tribe} because of {cause}.',
+      ],
+      famine: ['{town} had gone hungry after {cause} while {capital} ate. {leader} stopped sending the tithe, then stopped sending excuses. {town} declared itself free of {ruler}.'],
+      raid: ['Nobody had come from {capital} during {cause}. {leader} asked aloud what the tithe was for. {town} declared itself free.'],
+      wonder: ['{town} had paid for {work} and been given a view of the back of it. {leader} led the town out of {tribe}.'],
+      any: ['Because of {cause}, {town} would no longer answer to {ruler}. {leader} was chosen to lead it, and the road to {capital} was dug up.'],
+    },
+  },
+  revolt: {
+    ref: 'the rising[ at {town}]',
+    weight: 3,
+    effects: { pride: 3, grudge: 3 },
+    chapter: 'The Rising at {town}',
+    text: {
+      plain: [
+        '{town} rose under {leader} and went back to {tribe}, {age} years after {what}.',
+      ],
+      any: [
+        '{age} years after {what}, {town} still sang the old songs, quietly. One night {leader} sang loudly. By morning the garrison was gone and {town} belonged to {tribe} again.',
+        '{leader} of {town} had kept a list of insults since {cause}. On the day it was full, the town rose, the garrison ran, and {tribe} had their own back.',
+      ],
+    },
+  },
+  rejoin: {
+    ref: 'the return of {town}',
+    weight: 2,
+    effects: { pride: 1.5 },
+    text: {
+      plain: [
+        '{town} came back to {tribe} after {age} years, because of {cause}.',
+      ],
+      'defect:plain': [
+        '{town}, free for {age} years, joined {tribe} instead of {foe}.',
+      ],
+      ruler: ['{town} had quarrelled with a ruler, and with {cause} there was no one left to quarrel with. After {age} years alone, it came back to {tribe}.'],
+      famine: ['Freedom is thin soup. Because of {cause}, {town} came back to {tribe} after {age} years. {ruler} sent bread and was wise enough not to send a speech.'],
+      defect: ['{town} had been free for {age} years, ever since {what}, and was tired of it. It joined {tribe}, not {foe}, who had been so sure of it that they had already painted the shields.'],
+      any: ['{town} had stood alone for {age} years. Because of {cause}, standing alone looked foolish, and it came back to {tribe}.'],
+    },
+  },
+  ruler: {
+    ref: 'the death of {old}',
+    weight: 1,
+    text: {
+      plain: [
+        '{old} died. {ruler}, {relation}, now led {tribe}, a ruler {trait}.',
+        '{tribe} buried {old} after {reign} years and followed {ruler}, {relation}, {trait}.',
+      ],
+      'young:plain': [
+        '{old} died young, of a fever. {ruler}, {relation}, now led {tribe}, a ruler {trait}.',
+      ],
+      none: [
+        '{old} died of old age, having led {tribe} for {reign} years. {ruler}, {relation}, came next, a ruler {trait}.',
+        'After {reign} years {old} died in bed, which surprised everyone. {tribe} passed to {ruler}, {relation}, {trait}.',
+        '{old} died after ruling for {reign} years, in the middle of a sentence. {ruler}, {relation}, a ruler {trait}, finished it differently.',
+        '{old} asked to be carried to the shore, looked at it for an afternoon, and died. {tribe} were led by {ruler} after that: {relation}, {trait}.',
+        '{old} grew old, then forgetful, then died. {ruler}, {relation}, led {tribe} now, a ruler {trait}.',
+      ],
+      young: [
+        '{old} was thrown by a horse that had never thrown anyone. {ruler}, {relation}, led {tribe} next, a ruler {trait}. The horse was kept.',
+        'A scratch from a fishhook killed {old} after {reign} years. {tribe} passed to {ruler}, {relation}, {trait}.',
+        '{old} went out on thin ice after a dog. The dog came back. {ruler}, {relation}, led {tribe} now, a ruler {trait}.',
+      ],
+      plague: ['{cause} did not stop at the door of the hall. {old} died of it. {ruler}, {relation}, took over {tribe}, a ruler {trait}.'],
+      repelled: ['{old} had marched with the rest, and did not come back from {cause}. {ruler}, {relation}, now led {tribe}, a ruler {trait}.'],
+      smite: ['{old} had been standing in the open when it happened. After {cause} there was very little to bury. {ruler}, {relation}, took over, a ruler {trait}. {ruler} stayed indoors when it rained.'],
+      flood: ['{old} drowned in {cause}, going back for the tithe book. {ruler}, {relation}, now led {tribe}, a ruler {trait}.'],
+    },
+  },
+  depose: {
+    ref: 'the casting-out of {old}',
+    weight: 3,
+    effects: { pride: -1 },
+    chapter: 'The Fall of {old}',
+    text: {
+      smite: ['The sky does not strike at nothing, people said, and after {cause} they decided it had been aiming at {old}. {ruler} took the seat at {town}. {heir}, the old ruler\'s child, fled {refuge}.'],
+      plain: [
+        '{town} cast out {old} because of {cause} and chose {ruler}. {heir}, the old ruler\'s child, fled {refuge}.',
+      ],
+      famine: ['{cause} had reached every table in {town} except one, and that was {old}\'s. They put {old} in a boat without oars. {ruler} took the seat. {heir}, the old ruler\'s child, got away {refuge}.'],
+      omen: ['Because of {cause}, nobody would eat at the same table as {old}. Then nobody would obey. {ruler} took the seat at {town}. {heir}, the old ruler\'s child, fled {refuge}.'],
+      wonder: ['{old} had built {work}, and {town} had paid for it. They used the leftover rope. {ruler} took the seat, and {heir}, the old ruler\'s child, fled {refuge}.'],
+      raid: ['{town} had asked for walls and been given speeches. After {cause} they threw {old} out and chose {ruler}. {heir}, the old ruler\'s child, fled {refuge}.'],
+      any: ['{town} rose against {old} because of {cause}. {ruler} took the seat. {heir}, the old ruler\'s child, fled {refuge} and was not looked for hard enough.'],
+    },
+  },
+  exile: {
+    ref: 'the homecoming of {heir}',
+    weight: 3,
+    text: {
+      'success:plain': [
+        '{heir} came home {age} years after {what}, drove out {old}, and ruled {tribe}.',
+      ],
+      'failure:plain': [
+        '{heir} came home {age} years after {what} to claim the seat, and was killed.',
+      ],
+      success: [
+        '{heir} came back. It was {age} years since {what}, and {heir} had spent all of them {place}, practising what to say. In the end nobody in {town} asked for a speech. {old} left by the back door, and the old house ruled {tribe} again.',
+      ],
+      failure: [
+        '{age} years after {what}, {heir} came home to {town} with thirty friends to claim the seat. {old} was ready for them. The thirty were hanged. {heir} was given a last meal and complained about it.',
+      ],
+    },
+  },
+  wonder: {
+    ref: 'the raising of {work}',
+    weight: 3,
+    effects: { pride: 1, unrestAll: 1.5 },
+    chapter: 'The Building of {work}',
+    text: {
+      smite: ['Nobody in {town} knew what the sky wanted, so after {cause} they built it something. {work} took {length} years. {tribe} watched the clouds the whole time.'],
+      plain: [
+        '{tribe} finished {work} at {town} after {length} years.',
+      ],
+      conquest: ['{tribe} finished {work} at {town}, {length} years in the making. It was paid for with the spoils of {cause}, and the carvings leave out nothing.'],
+      revolt: ['{tribe} finished {work} at {town}, {length} years in the making, to give thanks for {cause}. The names of the rebels run all the way round it.'],
+      raid: ['{work} was finished at {town} after {length} years. {builder} had begun it to celebrate {cause}. {foeName} are shown on it, very small.'],
+      peace: ['Hands that would have held spears held chisels, thanks to {cause}. {work} was finished at {town} after {length} years.'],
+      boom: ['{tribe} had been unbearable since {cause}, and now had something to show for it. {work} was finished at {town}, after {length} years and most of the oaks.'],
+      any: ['{tribe} finished {work} at {town} after {length} years. {builder} had promised it after {cause}.'],
+    },
+  },
+  halted: {
+    ref: 'the abandoning of {work}',
+    weight: 2,
+    effects: { pride: -2, unrest: 1 },
+    text: {
+      any: [
+        '{builder} had promised {town} a marvel: {work}. After {length} years of work came {cause}, and the masons went home. Sheep shelter in what there is of it.',
+        'Work on {work} at {town} stopped because of {cause}. It had been {length} years, and it reached roughly to the knee.',
+      ],
+    },
+  },
+  wonderlost: {
+    ref: 'the ruin of {work}',
+    weight: 3,
+    effects: { pride: -3, grudge: 4 },
+    chapter: 'The Ruin of {work}',
+    text: {
+      smite: ['{cause} came down on {work}. It had stood at {town} for {age} years. {tribe} searched the rubble for a reason.'],
+      flood: ['{work}, {age} years old, went down in {cause}. For years afterwards the carved stones of {town} turned up in fishing nets.'],
+      any: ['In {cause}, {tribe} pulled down {work}, the pride of {town} for {age} years. It took them two days. {foe} wept more for it than for the dead.'],
+    },
+  },
+  omen: {
+    ref: 'the verdict of the seers[ at {town}]',
+    weight: 2,
+    text: {
+      'amends:plain': [
+        'The seers of {town} blamed {cause} on {sin}. {ruler} made amends to {foe}.',
+        '{ruler} paid {foe} for {sin}, because the seers of {town} said that it had brought {cause}.',
+      ],
+      'blame:plain': [
+        'The seers of {town} blamed {cause} on {sin}, and people looked at {ruler}.',
+      ],
+      amends: [
+        'The seers of {town} said that {cause} was a punishment for {sin}. {tribe} thought it over all winter. In spring {ruler} sent {foe} forty cattle and no explanation.',
+        'After {cause}, the seers of {town} opened a sheep and found {sin} in it, plain as writing. {tribe} gave back what they could. {foe} took it, suspiciously.',
+        '{cause} was for {sin}, said the seers of {town}, and it would come again until somebody apologised. {ruler} walked to the border barefoot and did so.',
+      ],
+      blame: [
+        '{tribe} asked their seers why {cause} had come. The seers said {sin}. They looked at {ruler} when they said it, and so did everyone else.',
+        'A seer of {town} stood up at the feast and said that {cause} was the price of {sin}. {ruler} laughed. Nobody else did.',
+      ],
+      nosin: [
+        'Nobody in {town} could say what {cause} had been for. They searched their consciences, found nothing worth that much, and began leaving bread out at night, in case.',
+      ],
+    },
+  },
+  smite: {
+    ref: 'the fire from the sky[ at {town}]',
+    weight: 3,
+    effects: { unrest: 2.5, pride: 4, weariness: 2 },
+    chapter: 'The Fire from the Sky',
+    text: {
+      none: [
+        'Out of a clear evening, lightning struck {town}. It hit {struck}, and burned until morning. {dead} died. There was no storm before it and none after.',
+      ],
+    },
+  },
+} satisfies Record<string, EventDef>
+
+export type EventType = keyof typeof defs
+export const EVENTS: Record<EventType, EventDef> = defs
