@@ -10,7 +10,8 @@
  * tribe, {tribeFolk} and {foeFolk} the same without "the", {ruler} the
  * tribe's ruler, {cause} the first cause with its year, plus anything the rule
  * passes in `vars`. {what} is the cause without its year, for sentences that
- * already say how long ago it was.
+ * already say how long ago it was. {after} is "nine years after the famine",
+ * {since} is just the nine, and {memory} is how someone would still feel about it.
  *
  * A vivid line is told once per world. After that "plain" is used, or
  * "<key>:plain" for events with their own key, and these may repeat.
@@ -55,6 +56,22 @@ const defs = {
       ],
     },
   },
+  meeting: {
+    ref: 'the first meeting',
+    weight: 3,
+    text: {
+      friendly: [
+        '{walker} of {town} followed a column of smoke for four days, expecting a fire, and found {foeTown}. Neither side had known the island was shared. {foe} offered soup. {walker} stayed a week and came home with a spoon as proof.',
+        'A child of {foeTown} and a child of {town} were found playing on the same beach, each having assumed the other was new. That was how {tribe} and {foe} learned of each other. The parents were more careful, but there was singing in the end.',
+        '{tribe} had thought themselves alone. Then {walker} of {town} met a fisher from {foeTown} at the same rock. They had no words in common, so they compared fish. It went well.',
+      ],
+      hostile: [
+        '{walker} of {town} found snares on the hill that nobody in {town} had set. {walker} took the hares. Two days later {foe} came from {foeTown} to ask about them, and that was how the two peoples met.',
+        '{tribe} had thought themselves alone, until {walker} of {town} came over a ridge and saw {foeTown}. Both sides reached for something heavy. A dog was killed. {foe} had been fond of the dog.',
+        'A boat from {foeTown} came ashore near {town}, and {walker}, taking the crew for ghosts, threw stones until they left. {foe} had only wanted water. They remembered the welcome.',
+      ],
+    },
+  },
   settle: {
     ref: 'the founding[ of {town}]',
     weight: 2,
@@ -62,7 +79,7 @@ const defs = {
     text: {
       smite: ['{founder} would not sleep another night in {from} after {cause}. A third of the town felt the same. They founded {town}, and kept the roofs low.'],
       plain: [
-        '{founder} led settlers out of {from} and founded {town}.',
+        '{after}, {founder} led settlers out of {from} and founded {town}.',
         '{town} was founded by {founder} and some forty others from {from}.',
         'Smoke went up from a new hearth. It was {founder}, from {from}, and the place was called {town}.',
       ],
@@ -91,11 +108,11 @@ const defs = {
         '{founder} of {from} cleared the brambles from {oldtown}, empty since {cause}, and found the wells still sweet. It was {town} again.',
       ],
       any: [
-        '{from} had filled its valley. {founder} walked a few days on and founded {town}. It all came from {cause}, when nobody had thought to leave room.',
-        '{founder} left {from} with two cows and a grievance about hedges, and founded {town}. Since {cause}, the good plots had all been taken.',
+        '{from} had filled its valley. {founder} walked a few days on and founded {town}. It had taken {since} years since {what}.',
+        '{founder} left {from} with two cows and a grievance about hedges, and founded {town}. In the {since} years since {what}, all the good plots had been taken.',
         '{founder} lost a bet in {from} and had to spend a winter alone on the far side of the hills. In spring {founder} refused to come back. Others followed, and that was {town}.',
-        'Two families in {from} had not spoken since {cause}. One of them finally moved. {founder} led them, and they named the new place {town}.',
-        '{founder} followed a strayed ewe for two days and found it standing in the best grass on the island. {town} was founded around it. {from}, crowded since {cause}, was glad of the room.',
+        'Two families in {from} had not spoken since {what}, and nobody could say why. One of them finally moved. {founder} led them, and they named the new place {town}.',
+        '{founder} followed a strayed ewe for two days and found it standing in the best grass on the island. {town} was founded around it. {from} had been filling up for {since} years, and was glad of the room.',
       ],
     },
   },
@@ -168,9 +185,22 @@ const defs = {
     effects: { unrest: 2, pride: -1, weariness: 1.5 },
     chapter: 'The Years of {plague}',
     text: {
+      none: [
+        'A ship with no one alive on board drifted ashore at {town}. They buried the crew and kept the blankets. {plague} took {dead} in {places}.',
+        'A pedlar came to {town} with needles, ribbons and a cough. The pedlar left. {plague} stayed, and {dead} died in {places}.',
+        'The well at {town} had tasted strange since spring. By autumn {plague} was in {places}, and {dead} were dead.',
+        'Rats came down from the hills in daylight, and everyone in {town} agreed that it meant something. It meant {plague}. {dead} died in {places}.',
+      ],
+      'none:plain': [
+        '{plague} came to {places} out of nowhere that anyone could name. {dead} died.',
+      ],
+      raid: ['Nobody had buried the dead properly after {cause}. {plague} came up out of the ditch at {town}, and {dead} died in {places}.'],
+      repelled: ['{town} had won, and left the enemy lying where they fell. {plague} followed {cause}. {dead} died in {places}, more than the battle had killed.'],
+      conquest: ['An army is a good way to move a fever. {plague} came to {town} with {cause}, and killed {dead} in {places} without asking whose side they were on.'],
+      flood: ['The water had gone down, but the wells were never right after {cause}. {plague} took {dead} in {places}.'],
       plain: [
         '{plague} came to {places} and took {dead}. People traced it to {cause}.',
-        '{dead} died of {plague} in {places}.',
+        '{dead} died of {plague} in {places}. It began with {cause}.',
       ],
       trade: [
         '{plague} came to {town} in a bale of {foeFolk} wool, by the road opened with {cause}. {dead} died in {places}. {tribe} drew the obvious conclusion about {foe}.',
@@ -241,8 +271,21 @@ const defs = {
     effects: { grudge: 3 },
     chapter: 'The Quarrel over {matter}',
     text: {
+      meeting: [
+        '{tribe} and {foe} had been uneasy ever since {what}. {after}, {town} and {foeTown} fell out over {matter}, which at least gave them something to be uneasy about. {tribe} got it.',
+      ],
+      boom: [
+        'Because of {cause} there were more cattle than grass, and the cattle did not know where the border was. {town} and {foeTown} quarrelled over {matter}. {tribe} kept it.',
+      ],
+      peace: [
+        '{cause} had settled everything except {matter}. {town} and {foeTown} both remembered being promised it. {tribe} took it.',
+      ],
+      dispute: [
+        '{town} and {foeTown} had hardly finished with {what} when they started on {matter}. {tribe} won this one. {foe} had begun to keep a list.',
+        'Someone from {foeTown} made a joke about {what}. Someone from {town} replied by taking {matter}. {foe} did not find it funny.',
+      ],
       plain: [
-        '{town} and {foeTown} quarrelled over {matter}. {tribe} got the better of it.',
+        '{town} and {foeTown} quarrelled over {matter}. {tribe} got the better of it. It was {after}.',
         'The quarrel this time was over {matter}. {town} won it, {foeTown} lost it, and {foe} did not forget.',
       ],
       drought: [
@@ -263,8 +306,8 @@ const defs = {
     effects: { pride: 0.5 },
     text: {
       plain: [
-        '{town} and {foeTown} opened a road and began to trade. It was the first good news since {cause}.',
-        '{tribe} and {foe} made a pact, and carts went between {town} and {foeTown}.',
+        '{after}, {town} and {foeTown} opened a road and began to trade.',
+        '{tribe} and {foe} made a pact, and carts went between {town} and {foeTown}. It was {after}.',
       ],
       famine: [
         '{town} was hungry after {cause}, and {foeTown} had grain. {ruler} went in person to ask. {foe} said yes, and wrote down how much.',
@@ -272,7 +315,7 @@ const defs = {
       boom: ['{town} had more than it could eat after {cause}. {tribe} carted the rest to {foeTown} and came home with iron, salt and new swear words.'],
       peace: ['{cause} had lasted long enough to be believed. {town} and {foeTown} opened a road between them and charged each other for using it.'],
       any: [
-        'A trader from {town} got lost, was fed in {foeTown}, and went back the next year on purpose. {tribe} and {foe} made a pact. Before {cause} there had been no road that way.',
+        'A trader from {town} got lost, was fed in {foeTown}, and went back the next year on purpose. {tribe} and {foe} made a pact. It was {after}, and there had never been a road that way.',
       ],
     },
   },
@@ -324,7 +367,7 @@ const defs = {
       plain: [
         '{captain} of {from} raided {town} for {cause}. {dead} died.',
         '{tribe} raided {town}. {dead} died. It was for {cause}.',
-        '{town} was raided again, by {captain} and the men and women of {from}. {dead} died.',
+        '{town} was raided again, by {captain} and the men and women of {from}. {dead} died. It was {after}.',
       ],
       'wedding:plain': [
         '{captain} of {from} burned {town} on a feast day, for {cause}. {dead} died.',
@@ -344,7 +387,7 @@ const defs = {
       wedding: ['{town} was holding a wedding when {captain} came from {from} with torches. {dead} died. {tribe} said it was for {cause}. {foe} said there had been children there.'],
       any: [
         '{captain} of {from} burned the barns of {town} and killed {dead}. It was for {cause}, and they shouted it, so that nobody would be confused.',
-        '{tribe} crossed the hills by night and set fire to {town}. {dead} died. {captain}, who led them, had lost family in {cause}.',
+        '{tribe} crossed the hills by night and set fire to {town}. {dead} died. {captain}, who led them, {memory}.',
         '{captain} led {tribe} against {town} and took the cattle, the bell and the good rope. {dead} died trying to keep them. {cause} was not mentioned until afterwards, but everyone knew.',
         '{town} was burned on a windless night, so the smoke stood over it for days like a finger. {dead} died. {captain} of {from} had sworn to do it since {cause}.',
         'At harvest, when every hand was in the fields, {captain} struck {town}. {dead} died with sickles in their hands. {tribe} called it an answer to {cause}.',
@@ -407,13 +450,16 @@ const defs = {
     effects: { pride: 1 },
     chapter: 'The Peace of {town}',
     text: {
+      'captive:plain': ['{captive}, taken as a child in {cause}, had family on both sides now, and talked {tribe} and {foe} into peace at {town}. {term}.'],
       smite: ['Both sides had seen {cause}, and neither wanted to be next. {ruler} and {foeRuler} met at {town} and made peace, looking up often. {term}.'],
       plain: [
         '{tribe} and {foe} made peace at {town} after {cause}. {term}.',
-        '{length} years of war ended at {town}. {term}.',
+        '{length} years of war ended at {town}, {after}. {term}.',
       ],
       captive: [
         '{captive}, carried off as a child in {cause}, was now grown and spoke both languages. {captive} walked between the two camps at {town} and called them all idiots, twice, so that everyone would understand. {tribe} and {foe} made peace. {term}.',
+        '{foe} had wept for {captive} since {cause}. Now {captive} came back at the head of an embassy, dressed like the enemy, and asked for a chair. By evening there was peace at {town}. {term}.',
+        'Both armies were drawn up at {town} when {captive}, taken in {cause}, sat down in the grass between them and began to eat lunch. Nobody wanted to be first to step over {captive}, so they made peace instead. {term}.',
       ],
       plague: ['There were too few left to fight. After {cause}, {ruler} and {foeRuler} met at {town}, stood well apart, and made peace. {term}.'],
       famine: ['Nobody can march on an empty stomach. Because of {cause}, {tribe} and {foe} made peace at {town}. {term}.'],

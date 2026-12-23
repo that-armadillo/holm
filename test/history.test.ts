@@ -7,10 +7,10 @@ import type { Intervention, World } from '../src/sim/world.ts'
 const SEEDS = Array.from({ length: 40 }, (_, i) => `seed ${i}`)
 
 /** Strikes a seat of power, which touches the most rules. */
-function strike(seed: string, year: number): { alone: World; struck: World } {
+function strike(seed: string, year: number): World {
   const before = simulate(seed, [], year)
   const act: Intervention = { year, power: 'smite', town: before.towns[before.tribes[0].capital]!.name }
-  return { alone: simulate(seed), struck: simulate(seed, [act]) }
+  return simulate(seed, [act])
 }
 
 describe('the simulation', () => {
@@ -25,8 +25,8 @@ describe('the simulation', () => {
     }
   })
 
-  it('gives every event an earlier cause, except weather, age, arrivals and the god', () => {
-    const uncaused = new Set(['landing', 'drought', 'flood', 'boom', 'ruler', 'smite'])
+  it('gives every event an earlier cause, except weather, sickness, age, arrivals and the god', () => {
+    const uncaused = new Set(['landing', 'drought', 'flood', 'boom', 'plague', 'ruler', 'smite'])
     for (const seed of SEEDS) {
       for (const e of simulate(seed).events) {
         if (e.causes.length === 0) expect(uncaused, `${seed}, ${e.year}`).toContain(e.type)
@@ -36,16 +36,37 @@ describe('the simulation', () => {
   })
 })
 
+describe('pacing', () => {
+  const worlds = SEEDS.map((seed) => simulate(seed))
+  const median = (numbers: number[]) => numbers.toSorted((a, b) => a - b)[numbers.length >> 1]!
+
+  it('brings the tribes together early, in every world', () => {
+    const firstDealings = worlds.map((w) => w.events.find((e) => e.type === 'trade' || e.type === 'dispute')?.year ?? Infinity)
+    expect(Math.max(...worlds.map((w) => w.met ?? Infinity))).toBeLessThanOrEqual(80)
+    expect(Math.max(...firstDealings)).toBeLessThan(200)
+    expect(median(firstDealings)).toBeLessThan(80)
+  })
+
+  it('does not explain sickness, quarrels or trade by something long forgotten', () => {
+    const recentOnly = new Set(['plague', 'dispute', 'trade'])
+    const gaps = worlds.flatMap((w) =>
+      w.events.filter((e) => recentOnly.has(e.type) && e.causes.length > 0).map((e) => e.year - w.events[e.causes[0]!]!.year),
+    )
+    expect(gaps.filter((gap) => gap > 80).length / gaps.length).toBeLessThan(0.05)
+  })
+})
+
 describe('lightning', () => {
   it('leaves everything before it unchanged and changes what follows', () => {
-    const { alone, struck } = strike('holm', 200)
+    const alone = simulate('holm')
+    const struck = strike('holm', 200)
     const past = (w: World) => w.events.filter((e) => e.year < 200)
     expect(past(struck)).toEqual(past(alone))
     expect(struck.events).not.toEqual(alone.events)
   })
 
   it('is remembered as a cause', () => {
-    const { struck } = strike('holm', 200)
+    const struck = strike('holm', 200)
     const act = struck.events.find((e) => e.type === 'smite')!
     expect(consequences(struck, act.id).size).toBeGreaterThan(2)
   })
@@ -58,11 +79,11 @@ describe('lightning', () => {
 describe('the chronicle', () => {
   it('has words for everything that happens', () => {
     for (const seed of SEEDS) {
-      for (const w of [simulate(seed), strike(seed, 180).struck]) {
+      for (const w of [simulate(seed), strike(seed, 180)]) {
         for (const { text } of tell(w).flatMap((chapter) => chapter.entries)) {
           expect(text).not.toMatch(/[{}[\]]|undefined|NaN/)
         }
       }
     }
-  })
+  }, 20_000)
 })

@@ -15,6 +15,7 @@ const EACH_YEAR = [
   rules.secede,
   rules.settle,
   rules.build,
+  rules.meet,
   rules.neighbours,
   rules.war,
   rules.seers,
