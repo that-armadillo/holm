@@ -9,6 +9,9 @@ export interface Tile {
   height: number
   land: boolean
   river: boolean
+  /** The next tile downstream, for rivers. */
+  flowsTo: { x: number; y: number } | null
+  forest: boolean
   coast: boolean
   /** 0 to 1. */
   fertile: number
@@ -47,7 +50,7 @@ export function createIsland(rng: Rng): Island {
       const ny = (y + 0.5) / HEIGHT - 0.5
       const falloff = 1 - Math.hypot(nx, ny) * 2.1
       const height = falloff * 0.75 + (noise(rng, 'height', x / 9, y / 6) - 0.5) * 0.9 + 0.08
-      tiles.push({ x, y, height, land: height > 0.12, river: false, coast: false, fertile: 0 })
+      tiles.push({ x, y, height, land: height > 0.12, river: false, flowsTo: null, forest: false, coast: false, fertile: 0 })
     }
   }
   const island: Island = { tiles }
@@ -59,6 +62,7 @@ export function createIsland(rng: Rng): Island {
     const lowland = Math.max(0, 1 - Math.abs(t.height - 0.3) * 1.8)
     const water = around(island, t.x, t.y, 1).some((n) => n.river) ? 0.35 : 0
     t.fertile = Math.min(1, lowland * (0.25 + noise(rng, 'soil', t.x / 5, t.y / 5) * 0.6) + water)
+    t.forest = !t.river && !t.coast && t.height < 0.66 && noise(rng, 'forest', t.x / 5, t.y / 4) > 0.5
   }
   return island
 }
@@ -129,6 +133,10 @@ function carveRivers(rng: Rng, island: Island): void {
     if (sources.every((s) => distance(s, t) > 8)) sources.push(t)
   }
   for (const source of sources) {
-    for (let t: Tile | undefined = source; t?.land; t = downstream.get(t)) t.river = true
+    for (let t: Tile | undefined = source; t?.land; t = downstream.get(t)) {
+      const next = downstream.get(t)
+      t.river = true
+      t.flowsTo = next ? { x: next.x, y: next.y } : null
+    }
   }
 }

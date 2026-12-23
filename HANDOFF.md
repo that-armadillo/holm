@@ -20,9 +20,28 @@ The full plan is in `PLAN.md`. Do one step per session.
 - **Adding an event**: an entry in `src/data/events.ts`, then a rule in `src/sim/rules.ts`, listed in `simulate.ts`.
 - Vivid lines are told once per world, then the `plain` ones are used.
 
+## Shipped: step 2, the island (2026-12-23, branch `step-2-island`)
+- `npm run dev` opens the page. The seed is in the address (`?seed=one`) and in the box at the top. "Surprise me" makes one up.
+- The island in a bottle, drawn in code: sea, land, rivers, forests, towns, fields, walls, wonders, ruins. Drought yellows the land. Raids burn, floods leave water, plagues leave graves.
+- Play, pause, three speeds (1, 4 and 16 years a second) and a timeline. A caption explains its marks. Arrow keys on the timeline step a year, space plays.
+- A town or ruin opens its story up to the year shown. A town rebuilt on a ruin continues the same story. With nothing open, the page lists what happened lately.
+- Zoom with the wheel, a pinch, the + and − buttons or keys. Drag or use the arrow keys to move. The bottle stays, the island gets closer.
+- From close by the island is drawn three times finer, with people: farmers, neighbours, builders at a wonder, mourners after a plague, ox carts between trading towns, and raiders, settlers and migrants on the road for three years after the event. By sea they take a boat.
+- The text chronicle prints exactly what it did before.
+
+## How the page works (`src/view/`)
+- `history.ts` runs the simulation once and keeps a small `Snapshot` of every year, so scrubbing only looks one up. It also sorts the told events by place. No drawing in it.
+- `simulate` takes an `eachYear` callback for this. A full history takes about 60 ms, so step 3 can rerun it after each act.
+- `bottle.ts` has the sizes and the glass, `terrain.ts` the ground, `sprites.ts` small pictures written as text, `draw.ts` paints one year, `main.ts` runs the page.
+- `camera.ts` is the zoom arithmetic. `people.ts` decides who is where, from the snapshot, the events and a clock. It only shows what the simulation knows and never changes it.
+- `sprites.ts` has `FAR` and `NEAR` pictures. One missing from `NEAR` is enlarged automatically.
+- Tiles now also have `forest` and `flowsTo` (next river tile). The rules do not use them yet. Step 3 can, for burning forests and moving rivers.
+- Towns are real buttons laid over the canvas, so keyboard and touch work.
+
 ## Open
 - Jonas read world "one" and asked for the weak spots to be fixed. Still open: whether step 1 passes.
-- Vite is not a direct dependency yet. Step 2 needs it.
+- Jonas has not tried step 2 yet.
+- A story line can say "the famine" without its year when the chronicle had just named it, though the town's own story had not.
 
 ## Next
-Step 2: draw the island.
+Step 3: god powers. Only after Jonas has tried step 2.

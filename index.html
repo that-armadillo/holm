@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Holm</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/view/style.css" />
+    <script type="module" src="/src/view/main.ts"></script>
+  </head>
+  <body>
+    <main>
+      <section id="stage" aria-label="The island">
+        <header>
+          <h1>Holm</h1>
+          <form>
+            <label for="seed">Seed</label>
+            <input id="seed" name="seed" maxlength="40" required autocomplete="off" spellcheck="false" />
+            <button>Grow island</button>
+            <button id="surprise" type="button">Surprise me</button>
+          </form>
+        </header>
+        <div id="bottle">
+          <canvas></canvas>
+          <div id="places"></div>
+          <div id="zoom">
+            <button id="in" type="button" aria-label="Zoom in">+</button>
+            <button id="out" type="button" aria-label="Zoom out">−</button>
+          </div>
+        </div>
+        <div id="time">
+          <p id="now"><strong id="year"></strong> <span id="age"></span> <span id="trouble"></span></p>
+          <div id="timeline">
+            <div id="marks" aria-hidden="true"></div>
+            <input id="scrub" type="range" min="1" value="1" aria-label="Year" />
+          </div>
+          <p id="key"><span class="war">War</span> <span class="chapter">New chapter</span></p>
+          <div id="controls">
+            <button id="play" type="button">Play</button>
+            <fieldset id="speeds">
+              <legend>Speed</legend>
+              <label><input type="radio" name="speed" value="1" /><span>Slow</span></label>
+              <label><input type="radio" name="speed" value="4" checked /><span>Steady</span></label>
+              <label><input type="radio" name="speed" value="16" /><span>Fast</span></label>
+            </fieldset>
+            <ul id="tribes"></ul>
+          </div>
+        </div>
+      </section>
+      <section id="reading" aria-label="Story">
+        <div id="lately">
+          <h2>Lately</h2>
+          <p class="about">Pick a town or a ruin to read its story. Zoom in to watch the people.</p>
+          <ol></ol>
+        </div>
+        <div id="story" hidden>
+          <div class="head">
+            <button id="close" type="button">Close</button>
+            <h2 tabindex="-1"></h2>
+            <p class="about"></p>
+          </div>
+          <ol></ol>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
