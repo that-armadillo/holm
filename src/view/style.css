@@ -1,4 +1,4 @@
-@import '@fontsource/pixelify-sans/latin-500.css';
+@import '@fontsource/jersey-10/latin-400.css';
 @import '@fontsource/alegreya/latin-400.css';
 @import '@fontsource/alegreya/latin-ext-400.css';
 
@@ -10,6 +10,7 @@
   --cork: #dba968;
   --glass: #8fd0c0;
   --madder: #e2695a;
+  --alarm: #f59a8c;
   --thumb: 18px;
   font: 400 1.125rem/1.5 Alegreya, Georgia, serif;
   color: var(--foam);
@@ -36,8 +37,9 @@ button,
 label,
 legend,
 .tag {
-  font-family: 'Pixelify Sans', monospace;
-  font-weight: 500;
+  font-family: 'Jersey 10', monospace;
+  font-weight: 400;
+  letter-spacing: 0.02em;
 }
 
 h1,
@@ -52,16 +54,22 @@ fieldset {
   list-style: none;
 }
 
+#now,
+button,
+label {
+  font-size: 1.3rem;
+}
+
 button,
 input {
-  font-size: 1rem;
   color: inherit;
 }
 
 button {
-  padding: 0.4rem 0.9rem;
+  padding: 0.25rem 0.9rem;
   border: 2px solid var(--cork);
   background: none;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -77,13 +85,12 @@ button:hover {
 header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.5rem clamp(0.75rem, 2vw, 2rem);
+  gap: clamp(0.75rem, 3cqw, 2rem);
+  margin-bottom: 0.5rem;
 }
 
 h1 {
-  font-size: 1.9rem;
+  font-size: 2.5rem;
   line-height: 1;
 }
 
@@ -100,18 +107,19 @@ form input {
   padding: 0.4rem 0.6rem;
   border: 2px solid var(--mist);
   background: var(--wall-deep);
-  font-family: inherit;
+  font: inherit;
 }
 
 main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
-  gap: clamp(1rem, 2.5vw, 3rem);
-  padding: 0 clamp(0.75rem, 2vw, 2rem) 0.75rem;
+  grid-template-columns: minmax(0, 1fr) clamp(17rem, 30vw, 22rem);
+  gap: clamp(1.25rem, 3vw, 3rem);
+  padding: 0.75rem clamp(0.75rem, 2vw, 2rem);
 }
 
 #stage {
   min-width: 0;
+  container-type: inline-size;
 }
 
 #bottle {
@@ -158,8 +166,8 @@ canvas {
   padding: 0 0.35rem;
   background: var(--wall-deep);
   color: var(--foam);
-  font-size: 0.9rem;
-  line-height: 1.35;
+  font-size: 1.15rem;
+  line-height: 1.1;
   white-space: nowrap;
   pointer-events: none;
   visibility: hidden;
@@ -178,19 +186,26 @@ canvas {
   display: flex;
   align-items: baseline;
   gap: 0.8rem;
-  min-height: 2.4rem;
+  height: 2.4rem;
   line-height: 1.1;
 }
 
+#age {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 #year {
-  font-size: 2.1rem;
+  font-size: 2.8rem;
   font-weight: inherit;
   min-width: 3.6ch;
 }
 
 #trouble {
   margin-left: auto;
-  color: var(--madder);
+  white-space: nowrap;
+  color: var(--alarm);
 }
 
 #timeline {
@@ -329,6 +344,11 @@ canvas {
   width: 0.8rem;
   height: 0.8rem;
   background: var(--roof);
+  outline: 1px solid var(--mist);
+}
+
+#tribes i {
+  font-style: normal;
 }
 
 #tribes span {
@@ -337,8 +357,8 @@ canvas {
 }
 
 h2 {
-  font-size: 1.6rem;
-  line-height: 1.2;
+  font-size: 2.1rem;
+  line-height: 1;
 }
 
 h2:focus {
@@ -351,7 +371,7 @@ h2:focus {
 }
 
 #reading ol {
-  margin-top: 1rem;
+  margin-top: 0.75rem;
 }
 
 #reading li {
@@ -367,8 +387,37 @@ h2:focus {
   font-variant-numeric: lining-nums;
 }
 
+/* Quieter than the buttons that change the world. */
 #close {
+  position: relative;
   float: right;
+  margin: 0 0 0.5rem 1rem;
+  padding: 0.2rem 0;
+  border-width: 0 0 2px;
+}
+
+/* A finger needs more room than the word takes. */
+#close::after {
+  content: '';
+  position: absolute;
+  inset: -0.6rem;
+}
+
+#close:hover {
+  background: none;
+  border-color: var(--foam);
+}
+
+@container (max-width: 610px) {
+  #tribes {
+    width: 100%;
+  }
+}
+
+@container (max-width: 760px) {
+  #tribes .ruler {
+    display: none;
+  }
 }
 
 @media (min-width: 821px) {
@@ -380,12 +429,21 @@ h2:focus {
   #lately,
   #story {
     position: sticky;
-    top: 0;
-    max-height: calc(100dvh - 5.5rem);
+    top: 0.75rem;
+    max-height: calc(100dvh - 1.5rem);
     overflow-y: auto;
     padding: 0 0.75rem 2rem 0;
     /* A long story fades out at the bottom, to show that it goes on. */
     mask-image: linear-gradient(to top, transparent, black 2.5rem);
+  }
+
+  /* The name and the way out stay put while the story scrolls. */
+  .head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-bottom: 0.5rem;
+    background: var(--wall);
   }
 }
 
@@ -394,8 +452,16 @@ h2:focus {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  header {
+    justify-content: space-between;
+  }
+
   #tribes {
     width: 100%;
+  }
+
+  #tribes .ruler {
+    display: inline;
   }
 }
 
@@ -405,11 +471,16 @@ h2:focus {
     align-items: center;
     height: 3.4rem;
     gap: 0.6rem;
-    font-size: 0.95rem;
+    font-size: 1.2rem;
+  }
+
+  #age {
+    white-space: normal;
   }
 
   #trouble {
     max-width: 5rem;
+    white-space: normal;
     text-align: right;
   }
 
@@ -419,6 +490,6 @@ h2:focus {
   }
 
   form input {
-    width: 6.5rem;
+    width: 6rem;
   }
 }

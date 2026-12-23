@@ -165,7 +165,8 @@ function render(): void {
     ...now.tribes.map((tribe, i) => {
       const towns = now.towns.filter((t) => t.tribe === i && t.goneSince === null && !t.freeUnder)
       const people = towns.reduce((sum, t) => sum + t.pop, 0)
-      const item = make('li', '', `${capital(tribe.name)} under ${tribe.ruler} `)
+      const item = make('li', '', capital(tribe.name))
+      item.append(make('i', 'ruler', ` under ${tribe.ruler}`), ' ')
       item.style.setProperty('--roof', ROOFS[i]!.r)
       item.append(make('span', '', `${towns.length} ${towns.length === 1 ? 'town' : 'towns'}, ${people} people`))
       return item
@@ -176,7 +177,10 @@ function render(): void {
   find('#lately').hidden = open !== null
   if (open) {
     find('#story .about').textContent = about(open, now)
+    // Someone reading the latest line keeps seeing the latest line.
+    const following = playing && story.scrollTop > 0 && story.scrollHeight - story.scrollTop - story.clientHeight < 40
     for (const { line, item } of storyItems) item.hidden = line.event.year > year
+    if (following) story.scrollTop = story.scrollHeight
   }
   show()
 }
@@ -223,7 +227,9 @@ function frame(time: number): void {
 function fit(): void {
   const beside = innerWidth > 820
   const wide = beside ? find('#stage').clientWidth : document.documentElement.clientWidth - 6
-  const tall = beside ? Math.max(ART_H, innerHeight - 208) : Infinity
+  // Everything above and below the bottle stays on screen with it.
+  const rest = find('header').offsetHeight + find('#time').offsetHeight + 38
+  const tall = beside ? Math.max(ART_H, innerHeight - rest) : Infinity
   const scale = Math.min(wide / ART_W, tall / ART_H)
   const whole = Math.ceil(scale * devicePixelRatio)
   bottle.style.width = `${ART_W * scale}px`
@@ -252,6 +258,7 @@ addEventListener('keydown', (e) => {
 })
 addEventListener('resize', fit)
 
-fit()
 render()
+fit()
+document.fonts.ready.then(fit)
 requestAnimationFrame(frame)

@@ -10,16 +10,16 @@
     <script type="module" src="/src/view/main.ts"></script>
   </head>
   <body>
-    <header>
-      <h1>Holm</h1>
-      <form>
-        <label for="seed">Seed</label>
-        <input id="seed" name="seed" maxlength="40" required autocomplete="off" spellcheck="false" />
-        <button>Grow island</button>
-      </form>
-    </header>
     <main>
       <section id="stage" aria-label="The island">
+        <header>
+          <h1>Holm</h1>
+          <form>
+            <label for="seed">Seed</label>
+            <input id="seed" name="seed" maxlength="40" required autocomplete="off" spellcheck="false" />
+            <button>Grow island</button>
+          </form>
+        </header>
         <div id="bottle">
           <canvas></canvas>
           <div id="places"></div>
@@ -49,9 +49,11 @@
           <ol></ol>
         </div>
         <div id="story" hidden>
-          <button id="close" type="button">Close</button>
-          <h2 tabindex="-1"></h2>
-          <p class="about"></p>
+          <div class="head">
+            <button id="close" type="button">Close</button>
+            <h2 tabindex="-1"></h2>
+            <p class="about"></p>
+          </div>
           <ol></ol>
         </div>
       </section>
