@@ -24,7 +24,9 @@ function make(tag: string, className = '', text = ''): HTMLElement {
 
 const seed = new URLSearchParams(location.search).get('seed')?.trim() || 'holm'
 const history = createHistory(seed)
-const painter = new Painter(find('canvas'), history)
+const art = document.createElement('canvas')
+const painter = new Painter(art, history)
+const screen = find<HTMLCanvasElement>('canvas')
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 const bottle = find('#bottle')
@@ -129,6 +131,14 @@ function about(place: Place, now: Snapshot): string {
 
 /* Showing a year */
 
+function show(): void {
+  painter.paint(snapshotOf(year), tick)
+  const c = screen.getContext('2d')!
+  c.imageSmoothingEnabled = false
+  c.clearRect(0, 0, screen.width, screen.height)
+  c.drawImage(art, 0, 0, screen.width, screen.height)
+}
+
 function render(): void {
   const now = snapshotOf(year)
   scrub.value = String(year)
@@ -168,7 +178,7 @@ function render(): void {
     find('#story .about').textContent = about(open, now)
     for (const { line, item } of storyItems) item.hidden = line.event.year > year
   }
-  painter.paint(now, tick)
+  show()
 }
 
 /* Time */
@@ -201,20 +211,26 @@ function frame(time: number): void {
   if (sinceTick > 0.4 && !calm.matches) {
     sinceTick = 0
     tick++
-    painter.paint(snapshotOf(year), tick)
+    show()
   }
   requestAnimationFrame(frame)
 }
 
-/** Whole screen pixels per art pixel, or the art goes uneven. */
+/**
+ * As big as fits. The canvas holds whole multiples of the art and the browser
+ * shrinks it to size, so art pixels look even at any scale.
+ */
 function fit(): void {
-  const wide = find('#stage').clientWidth
-  const tall = innerWidth > 820 ? Math.max(ART_H, innerHeight - 250) : Infinity
-  const room = Math.min(wide / ART_W, tall / ART_H)
-  const whole = Math.floor(room * devicePixelRatio) / devicePixelRatio
-  const scale = whole > 0 ? whole : room
+  const beside = innerWidth > 820
+  const wide = beside ? find('#stage').clientWidth : document.documentElement.clientWidth - 6
+  const tall = beside ? Math.max(ART_H, innerHeight - 208) : Infinity
+  const scale = Math.min(wide / ART_W, tall / ART_H)
+  const whole = Math.ceil(scale * devicePixelRatio)
   bottle.style.width = `${ART_W * scale}px`
   bottle.style.height = `${ART_H * scale}px`
+  screen.width = ART_W * whole
+  screen.height = ART_H * whole
+  show()
 }
 
 scrub.addEventListener('input', () => {
