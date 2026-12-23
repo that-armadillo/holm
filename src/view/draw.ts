@@ -1,18 +1,10 @@
 import type { EventType } from '../data/events.ts'
 import { ART_H, ART_W, inSea, paintGlass, paintStand } from './bottle.ts'
+import type { Camera } from './camera.ts'
 import type { History, Snapshot, TownView } from './history.ts'
-import { DRY_LEAVES, FREE_ROOF, LEAVES, ROOFS, stamp, type Picture } from './sprites.ts'
+import { People, type Spot, type Surroundings, type Thing } from './people.ts'
+import { DRY_LEAVES, FINE, FREE_ROOF, LEAVES, ROOFS, stamp } from './sprites.ts'
 import { centre, createTerrain, type Terrain } from './terrain.ts'
-
-interface Spot {
-  x: number
-  y: number
-}
-
-interface Thing extends Spot {
-  picture: Picture
-  colours?: Record<string, string>
-}
 
 /** How long the marks of an event stay on the ground, in years. */
 const BURNS: Partial<Record<EventType, number>> = { smite: 2, raid: 2, conquest: 2 }
@@ -33,56 +25,113 @@ function spots(town: Spot & { id: number }, from: number, to: number, spacing: n
 const housesIn = (town: TownView) => Math.max(2, Math.min(14, Math.round(Math.sqrt(town.pop) / 2.6)))
 const reachOf = (town: TownView) => (town.goneSince === null ? 3.9 * Math.sqrt(housesIn(town)) : 6)
 
+/** From this close, the island is drawn finer and people can be told apart. */
+export const CLOSE_FROM = 1.5
+
+const layer = (scale = 1) => {
+  const canvas = document.createElement('canvas')
+  canvas.width = ART_W * scale
+  canvas.height = ART_H * scale
+  return canvas
+}
+
 export class Painter {
   private readonly terrain: Terrain
-  private readonly c: CanvasRenderingContext2D
-  private readonly glass = document.createElement('canvas')
+  private readonly people: People
+  /** The island and the sea, in every direction. The bottle is put around it afterwards. */
+  private readonly far = layer()
+  private readonly near = layer(FINE)
+  private world = this.far
+  private c = this.far.getContext('2d')!
+  /** Pixels drawn for each art pixel. */
+  private scale = 1
+  private readonly opening = layer()
+  private readonly stand = layer()
+  private readonly glass = layer()
   private readonly waves: Spot[] = []
 
-  constructor(
-    canvas: HTMLCanvasElement,
-    private readonly history: History,
-  ) {
-    canvas.width = this.glass.width = ART_W
-    canvas.height = this.glass.height = ART_H
-    this.c = canvas.getContext('2d')!
+  constructor(private readonly history: History) {
     paintGlass(this.glass.getContext('2d')!)
+    paintStand(this.stand.getContext('2d')!)
+    const o = this.opening.getContext('2d')!
+    for (let y = 0; y < ART_H; y++) for (let x = 0; x < ART_W; x++) if (inSea(x, y)) o.fillRect(x, y, 1, 1)
     this.terrain = createTerrain(history.world.island, history.world.seed)
+    this.people = new People(history, this.terrain)
     const { rng } = history.world
     for (let i = 0; i < 160; i++) {
       const spot = { x: rng.int(0, ART_W - 1, 'wave x', i), y: rng.int(0, ART_H - 1, 'wave y', i) }
-      const open = [-3, 0, 3, 6].every((d) => inSea(spot.x + d, spot.y) && [-3, 0, 3].every((e) => !this.onLand(spot.x + d, spot.y + e)))
+      const open = [-3, 0, 3, 6].every((d) => [-3, 0, 3].every((e) => !this.terrain.land(spot.x + d, spot.y + e)))
       if (open) this.waves.push(spot)
     }
+  }
+
+  /** Draws the fine ground ahead of time, so that the first zoom does not stutter. */
+  prepare(): void {
+    this.terrain.ground(false, FINE)
   }
 
   private onLand(x: number, y: number): boolean {
     return this.terrain.dry(x, y)
   }
 
-  /** `tick` only moves water and fire. */
-  paint(now: Snapshot, tick: number): void {
-    const { c, terrain } = this
-    c.clearRect(0, 0, ART_W, ART_H)
-    paintStand(c)
-    c.drawImage(now.drought ? terrain.drought : terrain.fair, 0, 0)
+  /** Puts what was last painted into the bottle. Only the island gets closer, the bottle stays. */
+  show(screen: HTMLCanvasElement, { x, y, zoom }: Camera): void {
+    const c = screen.getContext('2d')!
+    const { width, height } = screen
+    c.imageSmoothingEnabled = false
+    c.globalCompositeOperation = 'copy'
+    const w = ART_W / zoom
+    const h = ART_H / zoom
+    const s = this.scale
+    c.drawImage(this.world, (x - w / 2) * s, (y - h / 2) * s, w * s, h * s, 0, 0, width, height)
+    c.globalCompositeOperation = 'destination-in'
+    c.drawImage(this.opening, 0, 0, width, height)
+    c.globalCompositeOperation = 'destination-over'
+    c.drawImage(this.stand, 0, 0, width, height)
+    c.globalCompositeOperation = 'source-over'
+    c.drawImage(this.glass, 0, 0, width, height)
+  }
+
+  /** `seconds` only moves water, fire and people. */
+  paint(now: Snapshot, seconds: number, close: boolean): void {
+    this.world = close ? this.near : this.far
+    this.scale = close ? FINE : 1
+    this.c = this.world.getContext('2d')!
+    const { c, terrain, scale } = this
+    const tick = Math.floor(seconds / 0.4)
+    c.drawImage(terrain.ground(now.drought, scale), 0, 0)
     c.fillStyle = 'rgba(214, 243, 232, 0.55)'
     this.waves.forEach(({ x, y }, i) => {
-      if ((i + tick) % 5 < 2) c.fillRect(x + ((i + tick) % 5), y, 3, 1)
+      if ((i + tick) % 5 < 2) c.fillRect((x + ((i + tick) % 5)) * scale, y * scale, 3 * scale, 1)
     })
 
     const happened = (kinds: Partial<Record<EventType, number>>, town: TownView) =>
       this.history.world.events.some((e) => e.town === town.id && e.year <= now.year && now.year - e.year < (kinds[e.type] ?? 0))
 
     const things: Thing[] = []
+    const around: Surroundings[] = []
     for (const town of now.towns) {
-      if (town.goneSince === null) {
-        this.fields(town, now.drought)
-        if (happened(DROWNS, town)) this.water(town, tick)
-        if (town.walls) this.wall(town, 'back')
-        things.push(...this.buildings(town, now, happened(BURNS, town) ? tick : null, happened(MOURNS, town)))
-      } else things.push(...this.ruins(town))
+      if (town.goneSince !== null) {
+        things.push(...this.ruins(town))
+        continue
+      }
+      const fields = this.fields(town, now.drought)
+      if (happened(DROWNS, town)) this.water(town, tick)
+      if (town.walls) this.wall(town, 'back')
+      const burning = happened(BURNS, town)
+      const buildings = this.buildings(town, now, burning ? tick : null, happened(MOURNS, town))
+      things.push(...buildings)
+      const those = (...pictures: Thing['picture'][]) => buildings.filter((b) => pictures.includes(b.picture))
+      around.push({
+        town,
+        doors: those('house', 'hut', 'hall').map(({ x, y }) => ({ x, y: y + 2 })),
+        fields,
+        graves: those('grave'),
+        site: those('scaffold')[0] ?? null,
+        burning,
+      })
     }
+    if (close) things.push(...this.people.at(now, around, seconds))
     const leaves = now.drought ? DRY_LEAVES : LEAVES
     for (const { x, y, kind } of terrain.trees) {
       const cleared = now.towns.some((town) => {
@@ -92,9 +141,8 @@ export class Painter {
       if (!cleared) things.push({ x, y, picture: kind, colours: leaves[kind] })
     }
     // Things further down the picture stand in front.
-    for (const { picture, x, y, colours } of things.sort((a, b) => a.y - b.y)) stamp(c, picture, x, y, colours)
+    for (const { picture, x, y, colours, flip } of things.sort((a, b) => a.y - b.y)) stamp(c, picture, x, y, colours, flip, scale)
     for (const town of now.towns) if (town.walls && town.goneSince === null) this.wall(town, 'front')
-    c.drawImage(this.glass, 0, 0)
   }
 
   private buildings(town: TownView, now: Snapshot, fire: number | null, graves: boolean): Thing[] {
@@ -128,48 +176,59 @@ export class Painter {
       .map(({ x, y }, i) => ({ x, y: y + 1, picture: i % 2 ? 'stub' : 'ruin' }))
   }
 
-  private fields(town: TownView, drought: boolean): void {
-    const { c, terrain } = this
+  /** Ploughs the good soil around a town, and says where. */
+  private fields(town: TownView, drought: boolean): Spot[] {
+    const { c, terrain, scale } = this
     const houses = housesIn(town)
-    const [light, dark] = drought ? ['#c9a860', '#a98548'] : ['#dcc45f', '#a9a845']
-    for (const { x, y } of spots(town, houses + 1, Math.round(houses * 1.9) + 3, 4.4)) {
-      if (terrain.fertile(x, y) < 0.3) continue
-      for (let dy = -2; dy < 2; dy++) {
-        for (let dx = -3; dx < 3; dx++) {
-          if (!terrain.dry(x + dx, y + dy)) continue
-          c.fillStyle = dy & 1 ? dark! : light!
-          c.fillRect(x + dx, y + dy, 1, 1)
+    const [light, dark, green] = drought ? ['#c9a860', '#a98548', '#8f7a3c'] : ['#dcc45f', '#a9a845', '#6f9440']
+    const ploughed = spots(town, houses + 1, Math.round(houses * 1.9) + 3, 4.4).filter(
+      ({ x, y }) => terrain.fertile(x, y) >= 0.3 && terrain.dry(x, y),
+    )
+    for (const { x, y } of ploughed) {
+      for (let dy = -2 * scale; dy < 2 * scale; dy++) {
+        for (let dx = -3 * scale; dx < 3 * scale; dx++) {
+          if (!terrain.dry(x + Math.floor(dx / scale), y + Math.floor(dy / scale))) continue
+          // Furrows, with something growing in them.
+          const furrow = scale === 1 ? (dy & 1) === 1 : ((dy % 3) + 3) % 3 === 0
+          const crop = scale > 1 && ((dy % 3) + 3) % 3 === 1 && (dx & 3) === 0
+          c.fillStyle = crop ? green! : furrow ? dark! : light!
+          c.fillRect(x * scale + dx, y * scale + dy, 1, 1)
         }
       }
     }
+    return ploughed
   }
 
   private wall(town: TownView, side: 'back' | 'front'): void {
+    const { c, scale } = this
     const middle = centre(town)
     const reach = reachOf(town) + 2
-    for (let i = 0; i < 120; i++) {
-      const angle = (i / 120) * Math.PI * 2
+    const steps = 120 * scale
+    for (let i = 0; i < steps; i++) {
+      const angle = (i / steps) * Math.PI * 2
       if (Math.sin(angle) > 0 !== (side === 'front')) continue
-      const x = middle.x + Math.round(Math.cos(angle) * reach * 1.15)
-      const y = middle.y + Math.round(Math.sin(angle) * reach * 0.85)
-      if (!this.onLand(x, y)) continue
-      this.c.fillStyle = '#c9c6bf'
-      this.c.fillRect(x, y - 1 - (x & 1), 1, 1 + (x & 1))
-      this.c.fillStyle = '#7f7d86'
-      this.c.fillRect(x, y, 1, 1)
+      const x = Math.round((middle.x + Math.cos(angle) * reach * 1.15) * scale)
+      const y = Math.round((middle.y + Math.sin(angle) * reach * 0.85) * scale)
+      if (!this.onLand(Math.floor(x / scale), Math.floor(y / scale))) continue
+      const tooth = Math.floor(x / scale) & 1 ? scale : 0
+      c.fillStyle = '#c9c6bf'
+      c.fillRect(x, y - scale - tooth, 1, scale + tooth)
+      c.fillStyle = '#7f7d86'
+      c.fillRect(x, y, 1, scale)
     }
   }
 
   private water(town: TownView, tick: number): void {
+    const { c, scale } = this
     const middle = centre(town)
-    const reach = reachOf(town) + 3
+    const reach = (reachOf(town) + 3) * scale
     for (let dy = -reach; dy <= reach; dy++) {
       for (let dx = -reach; dx <= reach; dx++) {
-        const x = middle.x + Math.round(dx)
-        const y = middle.y + Math.round(dy * 0.85)
-        if (Math.hypot(dx, dy) > reach || !this.onLand(x, y)) continue
-        this.c.fillStyle = (x + y * 3 + tick) % 11 === 0 ? '#c4e6d6' : '#4a9fb0'
-        this.c.fillRect(x, y, 1, 1)
+        const x = middle.x * scale + Math.round(dx)
+        const y = middle.y * scale + Math.round(dy * 0.85)
+        if (Math.hypot(dx, dy) > reach || !this.onLand(Math.floor(x / scale), Math.floor(y / scale))) continue
+        c.fillStyle = (Math.floor(x / scale) + y * 3 + tick) % (11 * scale) === 0 ? '#c4e6d6' : '#4a9fb0'
+        c.fillRect(x, y, 1, 1)
       }
     }
   }

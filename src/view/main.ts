@@ -1,7 +1,8 @@
 import { NAME_STYLES } from '../data/names.ts'
 import { YEARS } from '../sim/simulate.ts'
-import { ART_H, ART_W } from './bottle.ts'
-import { Painter } from './draw.ts'
+import { ART_H, ART_W, inside } from './bottle.ts'
+import { clamp, MAX_ZOOM, project, WHOLE, zoomAt, type Camera } from './camera.ts'
+import { Painter, CLOSE_FROM } from './draw.ts'
 import { createHistory, type Line, type Place, type Snapshot } from './history.ts'
 import { ROOFS } from './sprites.ts'
 import { centre } from './terrain.ts'
@@ -25,21 +26,25 @@ function make(tag: string, className = '', text = ''): HTMLElement {
 
 const seed = new URLSearchParams(location.search).get('seed')?.trim() || 'holm'
 const history = createHistory(seed)
-const art = document.createElement('canvas')
-const painter = new Painter(art, history)
+const painter = new Painter(history)
 const screen = find<HTMLCanvasElement>('canvas')
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 const bottle = find('#bottle')
 const scrub = find<HTMLInputElement>('#scrub')
 const playButton = find('#play')
+const zoomIn = find<HTMLButtonElement>('#in')
+const zoomOut = find<HTMLButtonElement>('#out')
 const story = find('#story')
 
 let year = 1
 let playing = false
 let dragging = false
 let open: Place | null = null
-let tick = 0
+/** Moves water, fire and people, also while the years stand still. */
+let seconds = 0
+let camera = WHOLE
+let goal = WHOLE
 
 const snapshotOf = (y: number): Snapshot => history.snapshots[y - 1]!
 const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1)
@@ -61,10 +66,7 @@ find('#lately ol').append(...lately.map(({ item }) => item).toReversed())
 
 const buttons = history.places.map((place) => {
   const button = make('button', 'place') as HTMLButtonElement
-  const { x, y } = centre(place)
   button.type = 'button'
-  button.style.left = `${((x + 0.5) / ART_W) * 100}%`
-  button.style.top = `${((y + 0.5) / ART_H) * 100}%`
   button.append(make('span', 'tag', place.name))
   button.addEventListener('click', (e) => {
     e.stopPropagation()
@@ -132,12 +134,29 @@ function about(place: Place, now: Snapshot): string {
 
 /* Showing a year */
 
-function show(): void {
-  painter.paint(snapshotOf(year), tick)
-  const c = screen.getContext('2d')!
-  c.imageSmoothingEnabled = false
-  c.clearRect(0, 0, screen.width, screen.height)
-  c.drawImage(art, 0, 0, screen.width, screen.height)
+function paint(): void {
+  painter.paint(snapshotOf(year), seconds, camera.zoom >= CLOSE_FROM)
+  painter.show(screen, camera)
+}
+
+/** Shows the island from where the camera now is, and keeps the town buttons on their towns. */
+function look(): void {
+  const pixel = bottle.clientWidth / ART_W
+  for (const { place, button } of buttons) {
+    const { x, y } = centre(place)
+    const at = project(camera, x + 0.5, y + 0.5)
+    button.style.left = `${(at.x / ART_W) * 100}%`
+    button.style.top = `${(at.y / ART_H) * 100}%`
+    // No room above the town for its name: put it below.
+    button.classList.toggle('low', at.y * pixel < 17 * camera.zoom + 28)
+    button.classList.toggle('away', !inside(Math.round(at.x), Math.round(at.y)))
+  }
+  bottle.style.setProperty('--closeness', String(camera.zoom))
+  bottle.classList.toggle('close', camera.zoom >= 2)
+  bottle.classList.toggle('zoomed', camera.zoom > 1)
+  zoomIn.disabled = goal.zoom >= MAX_ZOOM
+  zoomOut.disabled = goal.zoom <= 1
+  paint()
 }
 
 function render(): void {
@@ -183,7 +202,7 @@ function render(): void {
     for (const { line, item } of storyItems) item.hidden = line.event.year > year
     if (following) story.scrollTop = story.scrollHeight
   }
-  show()
+  paint()
 }
 
 /* Time */
@@ -198,7 +217,7 @@ function setPlaying(on: boolean): void {
 
 let last = 0
 let owed = 0
-let sinceTick = 0
+let sincePaint = 0
 function frame(time: number): void {
   const passed = Math.min(0.25, (time - last) / 1000)
   last = time
@@ -212,11 +231,18 @@ function frame(time: number): void {
       render()
     }
   }
-  sinceTick += passed
-  if (sinceTick > 0.4 && !calm.matches) {
-    sinceTick = 0
-    tick++
-    show()
+  if (camera !== goal) {
+    const near = Math.abs(goal.zoom / camera.zoom - 1) < 0.004 && Math.hypot(goal.x - camera.x, goal.y - camera.y) * camera.zoom < 0.5
+    const part = near || calm.matches ? 1 : 1 - Math.exp(-passed * 14)
+    const mix = (a: number, b: number) => a + (b - a) * part
+    camera = part === 1 ? goal : { x: mix(camera.x, goal.x), y: mix(camera.y, goal.y), zoom: mix(camera.zoom, goal.zoom) }
+    look()
+  }
+  sincePaint += passed
+  if (sincePaint > (camera.zoom >= CLOSE_FROM ? 0.08 : 0.4) && !calm.matches) {
+    seconds += sincePaint
+    sincePaint = 0
+    paint()
   }
   requestAnimationFrame(frame)
 }
@@ -237,8 +263,100 @@ function fit(): void {
   bottle.style.height = `${ART_H * scale}px`
   screen.width = ART_W * whole
   screen.height = ART_H * whole
-  show()
+  look()
 }
+
+/* Looking closer */
+
+function moveTo(next: Camera, atOnce = false): void {
+  goal = clamp(next)
+  if (atOnce) {
+    camera = goal
+    look()
+  }
+}
+
+/** From the page to art pixels on the bottle. */
+function onBottle(e: { clientX: number; clientY: number }): { x: number; y: number } {
+  const box = bottle.getBoundingClientRect()
+  return { x: ((e.clientX - box.left) / box.width) * ART_W, y: ((e.clientY - box.top) / box.height) * ART_H }
+}
+
+function zoomBy(factor: number): void {
+  // With a story open, that town is what they want to see.
+  const middle = open && factor > 1 ? centre(open) : goal
+  moveTo({ x: middle.x, y: middle.y, zoom: goal.zoom * factor })
+}
+
+zoomIn.addEventListener('click', () => zoomBy(1.7))
+zoomOut.addEventListener('click', () => zoomBy(1 / 1.7))
+
+// Zooming keeps the open story open.
+find('#zoom').addEventListener('click', (e) => e.stopPropagation())
+
+bottle.addEventListener(
+  'wheel',
+  (e) => {
+    // Already all the way out: let the page scroll.
+    if (e.deltaY > 0 && goal.zoom <= 1) return
+    e.preventDefault()
+    const { x, y } = onBottle(e)
+    const lines = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 20 : 1
+    const amount = Math.max(-60, Math.min(60, e.deltaY * lines)) * (e.ctrlKey ? 0.012 : 0.004)
+    moveTo(zoomAt(goal, Math.exp(-amount), x, y))
+  },
+  { passive: false },
+)
+
+const fingers = new Map<number, { x: number; y: number }>()
+let dragged = false
+let travelled = 0
+
+bottle.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return
+  if (fingers.size === 0) {
+    dragged = false
+    travelled = 0
+  }
+  fingers.set(e.pointerId, onBottle(e))
+})
+addEventListener('pointermove', (e) => {
+  const before = fingers.get(e.pointerId)
+  if (!before) return
+  const after = onBottle(e)
+  const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1]
+  fingers.set(e.pointerId, after)
+  const dx = after.x - before.x
+  const dy = after.y - before.y
+  travelled += Math.hypot(dx, dy)
+  // A click is never perfectly still.
+  if (travelled > 3) dragged = true
+  if (!dragged) return
+  if (other) {
+    const apart = (p: { x: number; y: number }) => Math.max(8, Math.hypot(p.x - other.x, p.y - other.y))
+    moveTo(zoomAt(camera, apart(after) / apart(before), (after.x + other.x) / 2, (after.y + other.y) / 2), true)
+  } else if (camera.zoom > 1) {
+    bottle.classList.add('dragging')
+    moveTo({ ...camera, x: camera.x - dx / camera.zoom, y: camera.y - dy / camera.zoom }, true)
+  }
+})
+for (const end of ['pointerup', 'pointercancel'] as const) {
+  addEventListener(end, (e) => {
+    fingers.delete(e.pointerId)
+    if (fingers.size === 0) bottle.classList.remove('dragging')
+  })
+}
+// Letting go after a drag is not a click on whatever is there.
+bottle.addEventListener(
+  'click',
+  (e) => {
+    if (dragged && e.detail > 0) e.stopPropagation()
+    dragged = false
+  },
+  { capture: true },
+)
+
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 
 /** Two made-up town names, so the seed is easy to say to a friend. */
 function surprise(): string {
@@ -265,6 +383,15 @@ find('#close').addEventListener('click', closeStory)
 bottle.addEventListener('click', closeStory)
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeStory()
+  if (!(e.target as Element).closest('input') && !e.metaKey && !e.ctrlKey) {
+    if (e.key === '+' || e.key === '=') zoomBy(1.7)
+    if (e.key === '-') zoomBy(1 / 1.7)
+    const arrow = ARROWS[e.key]
+    if (arrow && goal.zoom > 1) {
+      e.preventDefault()
+      moveTo({ ...goal, x: goal.x + (arrow[0] * 60) / goal.zoom, y: goal.y + (arrow[1] * 60) / goal.zoom })
+    }
+  }
   if (e.key === ' ' && !(e.target as Element).closest('button, input:not([type=range])')) {
     e.preventDefault()
     setPlaying(!playing)
@@ -275,4 +402,5 @@ addEventListener('resize', fit)
 render()
 fit()
 document.fonts.ready.then(fit)
+setTimeout(() => painter.prepare(), 200)
 requestAnimationFrame(frame)

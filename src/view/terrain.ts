@@ -1,6 +1,6 @@
 import { HEIGHT, tileAt, WIDTH, type Island } from '../sim/island.ts'
 import { Rng } from '../sim/rng.ts'
-import { ART_H, ART_W, inSea, MAP_X, MAP_Y, TILE_H, TILE_W } from './bottle.ts'
+import { ART_H, ART_W, MAP_X, MAP_Y, TILE_H, TILE_W } from './bottle.ts'
 
 const SHORE = 0.12
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
@@ -40,11 +40,13 @@ export interface Tree {
 export interface Terrain {
   /** Whether something can stand on this pixel: land, and not in a river. */
   dry(x: number, y: number): boolean
+  /** Land, rivers included. */
+  land(x: number, y: number): boolean
   fertile(x: number, y: number): number
   /** Sorted from back to front. */
   trees: Tree[]
-  fair: HTMLCanvasElement
-  drought: HTMLCanvasElement
+  /** The bare ground. Drawn when first asked for. */
+  ground(drought: boolean, scale: number): HTMLCanvasElement
 }
 
 /** Where the middle of a tile is drawn. */
@@ -127,46 +129,87 @@ function growTrees(island: Island, seed: string, dry: Terrain['dry']): Tree[] {
   return trees.sort((a, b) => a.y - b.y)
 }
 
-function paint(height: Float32Array, rivers: Set<number>, land: Band[]): HTMLCanvasElement {
+/** `scale` is how many pixels to draw for each art pixel. */
+function paint(height: Float32Array, rivers: Set<number>, land: Band[], scale: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
-  canvas.width = ART_W
-  canvas.height = ART_H
-  const c = canvas.getContext('2d')!
-  const at = (x: number, y: number) => height[y * ART_W + x] ?? -1
-  for (let y = 0; y < ART_H; y++) {
-    for (let x = 0; x < ART_W; x++) {
-      if (!inSea(x, y)) continue
-      const h = at(x, y)
-      const dither = (BAYER[(y & 3) * 4 + (x & 3)]! / 15 - 0.5) * 0.05
-      const shade = (bands: Band[], value: number) => bands.find(([upTo]) => value < upTo)?.[1] ?? bands.at(-1)![1]
-      if (rivers.has(y * ART_W + x)) c.fillStyle = '#4a9fb0'
-      else if (isLand(h)) {
-        c.fillStyle = shade(land, h < 0.2 ? h : h + dither)
-      } else if (isLand(at(x, y - 1))) c.fillStyle = '#a88a58'
-      else if ([at(x - 1, y), at(x + 1, y), at(x, y + 1), at(x, y - 2)].some(isLand)) c.fillStyle = '#c4e6d6'
-      else c.fillStyle = shade(SEA, h + dither)
-      c.fillRect(x, y, 1, 1)
-      // Light falls from the upper left.
-      if (isLand(h) && h > 0.3 && !rivers.has(y * ART_W + x)) {
-        const slope = at(x + 2, y + 2) - at(x - 2, y - 2) + dither
-        if (Math.abs(slope) < 0.05) continue
-        c.fillStyle = slope > 0 ? 'rgba(255, 250, 214, 0.2)' : 'rgba(38, 42, 66, 0.24)'
-        c.fillRect(x, y, 1, 1)
+  const w = (canvas.width = ART_W * scale)
+  const h = (canvas.height = ART_H * scale)
+  const wet = new Float32Array(ART_W * ART_H)
+  for (const p of rivers) wet[p] = 1
+
+  // Between the art pixels, so coasts and rivers get smoother rather than blockier.
+  const between = (from: Float32Array): Float32Array => {
+    if (scale === 1) return from
+    const out = new Float32Array(w * h)
+    for (let y = 0; y < h; y++) {
+      const ay = Math.min(ART_H - 1.001, Math.max(0, (y + 0.5) / scale - 0.5))
+      const y0 = Math.floor(ay)
+      for (let x = 0; x < w; x++) {
+        const ax = Math.min(ART_W - 1.001, Math.max(0, (x + 0.5) / scale - 0.5))
+        const x0 = Math.floor(ax)
+        const p = y0 * ART_W + x0
+        const top = from[p]! + (from[p + 1]! - from[p]!) * (ax - x0)
+        const low = from[p + ART_W]! + (from[p + ART_W + 1]! - from[p + ART_W]!) * (ax - x0)
+        out[y * w + x] = top + (low - top) * (ay - y0)
       }
     }
+    return out
   }
+  const heights = between(height)
+  const water = between(wet)
+  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? -1 : heights[y * w + x]!)
+  const landAt = (x: number, y: number) => isLand(at(x, y))
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
+  const colours = (bands: Band[]) => bands.map(([upTo, hex]) => ({ upTo, colour: rgb(hex) }))
+  const [seaBands, landBands] = [colours(SEA), colours(land)]
+  const shade = (bands: typeof seaBands, value: number) => (bands.find(({ upTo }) => value < upTo) ?? bands.at(-1)!).colour
+  const [RIVER, CLIFF, FOAM, LIGHT, SHADOW] = ['#4a9fb0', '#a88a58', '#c4e6d6', '#fffad6', '#262a42'].map(rgb)
+
+  const c = canvas.getContext('2d')!
+  const image = c.createImageData(w, h)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const p = y * w + x
+      const value = heights[p]!
+      const dither = (BAYER[(y & 3) * 4 + (x & 3)]! / 15 - 0.5) * 0.05
+      const river = water[p]! >= 0.5
+      let [r, g, b] = SHADOW!
+      if (isLand(value)) {
+        ;[r, g, b] = river ? RIVER! : shade(landBands, value < 0.2 ? value : value + dither)
+        // Light falls from the upper left.
+        const slope = value > 0.3 && !river ? at(x + 2 * scale, y + 2 * scale) - at(x - 2 * scale, y - 2 * scale) + dither : 0
+        if (Math.abs(slope) >= 0.05) {
+          const [tint, much] = slope > 0 ? [LIGHT!, 0.2] : [SHADOW!, 0.24]
+          r += (tint[0] - r) * much
+          g += (tint[1] - g) * much
+          b += (tint[2] - b) * much
+        }
+      } else if (landAt(x, y - scale) || landAt(x, y - 1)) [r, g, b] = CLIFF!
+      else if (landAt(x - scale, y) || landAt(x + scale, y) || landAt(x, y + scale) || landAt(x, y - 2 * scale)) [r, g, b] = FOAM!
+      else [r, g, b] = shade(seaBands, value + dither)
+      image.data.set([r, g, b, 255], p * 4)
+    }
+  }
+  c.putImageData(image, 0, 0)
   return canvas
 }
 
 export function createTerrain(island: Island, seed: string): Terrain {
   const height = heights(island, seed)
   const rivers = riverPixels(island, height)
-  const dry = (x: number, y: number) => isLand(height[y * ART_W + x] ?? -1) && !rivers.has(y * ART_W + x)
+  const grounds = new Map<string, HTMLCanvasElement>()
+  const land = (x: number, y: number) => isLand(height[y * ART_W + x] ?? -1)
+  const dry = (x: number, y: number) => land(x, y) && !rivers.has(y * ART_W + x)
   return {
     dry,
+    land,
     fertile: (x, y) => tileAt(island, Math.floor((x - MAP_X) / TILE_W), Math.floor((y - MAP_Y) / TILE_H))?.fertile ?? 0,
     trees: growTrees(island, seed, dry),
-    fair: paint(height, rivers, LAND),
-    drought: paint(height, rivers, DRY_LAND),
+    ground(drought, scale) {
+      const key = `${drought} ${scale}`
+      const drawn = grounds.get(key) ?? paint(height, rivers, drought ? DRY_LAND : LAND, scale)
+      grounds.set(key, drawn)
+      return drawn
+    },
   }
 }

@@ -24,6 +24,8 @@ export interface Snapshot {
   towns: TownView[]
   tribes: { name: string; ruler: string; capital: number; building: boolean }[]
   war: boolean
+  /** The two towns that trade, by id. */
+  pact: [number, number] | null
   drought: boolean
 }
 
@@ -75,6 +77,7 @@ function snapshot(w: World): Snapshot {
       building: t.building !== null,
     })),
     war: w.war !== null,
+    pact: w.pact && [...w.pact.towns],
     drought: w.weather.kind === 'drought',
   }
 }
