@@ -1,0 +1,111 @@
+import { tell } from '../chronicle/tell.ts'
+import { simulate } from '../sim/simulate.ts'
+import type { HistoryEvent, World } from '../sim/world.ts'
+
+export interface TownView {
+  id: number
+  name: string
+  x: number
+  y: number
+  pop: number
+  tribe: number
+  founded: number
+  walls: boolean
+  wonder: string | null
+  /** Who leads the town, if it broke away from its tribe. */
+  freeUnder: string | null
+  goneSince: number | null
+}
+
+/** What can be seen of the world at the end of one year. */
+export interface Snapshot {
+  year: number
+  /** One per place. A town built on a ruin replaces it. */
+  towns: TownView[]
+  tribes: { name: string; ruler: string; capital: number; building: boolean }[]
+  war: boolean
+  drought: boolean
+}
+
+export interface Line {
+  event: HistoryEvent
+  text: string
+}
+
+export interface Place {
+  x: number
+  y: number
+  name: string
+  story: Line[]
+}
+
+export interface History {
+  world: World
+  /** snapshots[0] is year 1. */
+  snapshots: Snapshot[]
+  chapters: { title: string; from: number }[]
+  lines: Line[]
+  places: Place[]
+}
+
+function snapshot(w: World): Snapshot {
+  const towns = new Map<string, TownView>()
+  for (const t of w.towns) {
+    towns.set(`${t.x},${t.y}`, {
+      id: t.id,
+      name: t.name,
+      x: t.x,
+      y: t.y,
+      pop: t.pop,
+      tribe: t.tribe,
+      founded: t.founded,
+      walls: t.walls !== null,
+      wonder: t.wonder?.name ?? null,
+      freeUnder: t.free?.leader ?? null,
+      goneSince: t.gone?.year ?? null,
+    })
+  }
+  return {
+    year: w.year,
+    towns: [...towns.values()],
+    tribes: w.tribes.map((t) => ({
+      name: t.name,
+      ruler: t.ruler.name,
+      capital: t.capital,
+      building: t.building !== null,
+    })),
+    war: w.war !== null,
+    drought: w.weather.kind === 'drought',
+  }
+}
+
+/** Events name other towns too: where settlers came from, who was quarrelled with, how far a plague spread. */
+function mentions(event: HistoryEvent, town: string): boolean {
+  const { from, to, foeTown, capital, places } = event.vars
+  return [from, to, foeTown, capital].includes(town) || (places !== undefined && String(places).split(/, | and /).includes(town))
+}
+
+function placesOf(w: World, lines: Line[]): Place[] {
+  const places = new Map<string, Place>()
+  for (const { x, y, name } of w.towns) places.set(`${x},${y}`, { x, y, name, story: [] })
+  for (const place of places.values()) {
+    const ids = new Set(w.towns.filter((t) => t.x === place.x && t.y === place.y).map((t) => t.id))
+    place.story = lines.filter(({ event }) => (event.town !== null && ids.has(event.town)) || mentions(event, place.name))
+  }
+  return [...places.values()]
+}
+
+/** Runs the whole history once and keeps every year, so that any year can be shown at once. */
+export function createHistory(seed: string): History {
+  const snapshots: Snapshot[] = []
+  const world = simulate(seed, [], undefined, (w) => snapshots.push(snapshot(w)))
+  const told = tell(world)
+  const lines = told.flatMap((chapter) => chapter.entries)
+  return {
+    world,
+    snapshots,
+    chapters: told.map(({ title, from }) => ({ title, from })),
+    lines,
+    places: placesOf(world, lines),
+  }
+}
