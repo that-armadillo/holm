@@ -1,5 +1,5 @@
 import { EVENTS, type EventType } from '../data/events.ts'
-import { eventOf, fill, nameOf, type HistoryEvent, type World } from '../sim/world.ts'
+import { eventOf, fill, nameOf, NUMBERS, type HistoryEvent, type World } from '../sim/world.ts'
 
 export interface Entry {
   event: HistoryEvent
@@ -21,8 +21,8 @@ const titleCase = (text: string) =>
   text.replace(/\S+/g, (word, at: number) => (at > 0 && SMALL_WORDS.has(word) ? word : word[0]!.toUpperCase() + word.slice(1)))
 
 /** "the famine at Varnby in 212" */
-export function lookBack(event: HistoryEvent, now: number, seenFrom?: string | number): string {
-  const name = nameOf(event, seenFrom)
+export function lookBack(event: HistoryEvent, now: number, ...seenFrom: (string | number | undefined)[]): string {
+  const name = nameOf(event, ...seenFrom)
   const gap = now - event.year
   if (gap === 0) return name
   return gap === 1 ? `${name} the year before` : `${name} in ${event.year === 1 ? 'the first year' : event.year}`
@@ -52,21 +52,34 @@ class Memory {
   }
 }
 
+const after = (gap: number, name: string) =>
+  gap === 0 ? `soon after ${name}` : gap === 1 ? `the year after ${name}` : `${gap <= 12 ? NUMBERS[gap] : gap} years after ${name}`
+
+/** What an old wrong means to someone depends on whether they were there. */
+function grievance(gap: number, name: string): string {
+  if (gap < 25) return `had not slept well since ${name}`
+  if (gap < 70) return `had grown up on stories of ${name}`
+  return `had never met anyone who remembered ${name}, and was all the angrier for it`
+}
+
 export function tellEvent(w: World, event: HistoryEvent, memory = new Memory()): string {
   const [first, second] = event.causes.map((id) => eventOf(w, id))
   const text: Record<string, string[]> = EVENTS[event.type].text
   const options = (event.key && text[event.key]) || (first ? (text[first.type] ?? text.any) : text.none)
   if (!options) throw new Error(`No words for a ${event.type} caused by ${first?.type ?? 'nothing'}`)
 
-  const plain = event.key && text[event.key] ? text[`${event.key}:plain`] : text.plain
+  const kind = event.key && text[event.key] ? event.key : first ? '' : 'none'
+  const plain = text[`${kind}:plain`] ?? (event.key === kind ? undefined : text.plain)
   const template = memory.choose(options, plain, w.rng.int(0, options.length - 1, 'words', event.year, event.type))
   const mention = (cause: HistoryEvent) =>
-    memory.justNamed(cause.id) ? nameOf(cause, event.vars.town) : lookBack(cause, event.year, event.vars.town)
+    memory.justNamed(cause.id) ? nameOf(cause, event.vars.town, event.vars.from) : lookBack(cause, event.year, event.vars.town, event.vars.from)
+  const gap = first ? event.year - first.year : 0
+  const name = first && nameOf(first, event.vars.town, event.vars.from)
   const wallCause = second?.type === 'walls' ? eventOf(w, second.causes[0]!) : undefined
   return sentences(
     fill(template, {
       ...event.vars,
-      ...(first && { cause: mention(first), what: nameOf(first, event.vars.town) }),
+      ...(first && { cause: mention(first), what: name!, since: gap, after: after(gap, name!), memory: grievance(gap, name!) }),
       ...(second && { sin: mention(second) }),
       ...(wallCause && { wallcause: mention(wallCause) }),
     }),
@@ -79,9 +92,11 @@ const DECISIONS: ReadonlySet<EventType> = new Set<EventType>(['feud', 'peace', '
 /** Background events stay only if something worth telling came of them. */
 export function worthTelling(w: World): HistoryEvent[] {
   const kept = new Set<number>()
+  // Readers met the first leaders at the landing, so they hear how those ended.
+  const founders = new Set(w.tribes.map((t) => w.events.find((e) => e.type === 'ruler' && e.tribe === t.id)?.id))
   for (const event of w.events.toReversed()) {
     const struckDown = event.type === 'ruler' && event.causes.length > 0
-    if (EVENTS[event.type].weight < 2 && !kept.has(event.id) && !struckDown) continue
+    if (EVENTS[event.type].weight < 2 && !kept.has(event.id) && !struckDown && !founders.has(event.id)) continue
     kept.add(event.id)
     for (const cause of event.causes) kept.add(cause)
     if (DECISIONS.has(event.type)) {

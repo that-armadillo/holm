@@ -93,6 +93,8 @@ export interface World {
   war: { event: number; year: number; lastRaid: number; raids: number; weariness: Ledger } | null
   lastPeace: { event: number; year: number } | null
   pact: { event: number; year: number; towns: [number, number]; owed: boolean } | null
+  /** The year the tribes found each other. */
+  met: number | null
   lastDispute: number
   lastPlague: number
   /** Events the seers have not yet explained. */
@@ -125,7 +127,7 @@ export const capitalOf = (w: World, tribe: Tribe): Town => w.towns[tribe.capital
 export const tribeOf = (w: World, town: Town): Tribe => w.tribes[town.tribe]!
 export const eventOf = (w: World, id: number): HistoryEvent => w.events[id]!
 
-const NUMBERS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
+export const NUMBERS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
 
 export function fill(template: string, vars: Vars): string {
   return template.replace(/\{(\w+)\}/g, (_, name: string) => {
@@ -136,8 +138,8 @@ export function fill(template: string, vars: Vars): string {
 }
 
 /** "the famine at Varnby", or just "the famine" for someone in Varnby. */
-export function nameOf(event: HistoryEvent, seenFrom?: string | number): string {
-  const local = seenFrom !== undefined && event.vars.town === seenFrom
+export function nameOf(event: HistoryEvent, ...seenFrom: (string | number | undefined)[]): string {
+  const local = event.vars.town !== undefined && seenFrom.includes(event.vars.town)
   return fill(EVENTS[event.type].ref.replace(/\[(.*?)\]/g, local ? '' : '$1'), event.vars)
 }
 
@@ -273,6 +275,7 @@ export function createWorld(seed: string): World {
     war: null,
     lastPeace: null,
     pact: null,
+    met: null,
     lastDispute: -99,
     lastPlague: -99,
     unexplained: [],
@@ -306,6 +309,6 @@ export function landingSites(w: World): [Tile, Tile] {
   const shores = w.island.tiles.filter((t) => t.coast)
   const best = (value: (t: Tile) => number) => shores.reduce((a, b) => (value(b) > value(a) ? b : a))
   const first = best((t) => siteScore(w.island, t) + w.rng.roll('shore', t.x, t.y) * 6)
-  const second = best((t) => siteScore(w.island, t) * 0.5 + Math.min(32, distance(first, t)))
+  const second = best((t) => siteScore(w.island, t) * 0.5 + Math.min(24, distance(first, t)))
   return [first, second]
 }

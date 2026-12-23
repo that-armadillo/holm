@@ -148,6 +148,12 @@ export const PEACE_TERMS: string[] = [
   'They agreed to hold one market a year together, unarmed',
   'The terms were cut into a stone in both languages, with one mistake',
   'Both sides swore on the same loaf and then ate it',
+  'They agreed on a border by letting two old women walk towards each other until they met',
+  'The dead were exchanged, and in two cases argued over',
+  'A tax was agreed, in honey, to be paid by whoever broke it',
+  'They sank the ugliest boat each side owned, and felt better',
+  'It was agreed that nobody had started it',
+  'A bell was hung at the border, for either side to ring before doing anything stupid',
 ]
 
 export const RELATIONS: string[] = ['a daughter', 'a son', 'a nephew', 'a niece', 'the eldest grandchild', 'a younger sister', 'a cousin nobody had considered']
