@@ -6,7 +6,7 @@ import { readActs, readCode, writeActs, writeCode, type Recipe } from '../src/vi
 import { bookOf } from '../src/view/book.ts'
 import { clamp, MAX_ZOOM, project, unproject, WHOLE, zoomAt } from '../src/view/camera.ts'
 import { familyOf, homeOf, householdsOf, livingIn } from '../src/view/family.ts'
-import { askedIn, createHistory } from '../src/view/history.ts'
+import { askedIn, createHistory, namesOf } from '../src/view/history.ts'
 import { onWay } from '../src/view/life.ts'
 import { People } from '../src/view/people.ts'
 import { leadsTo, loadShelf, shelve, storeShelf } from '../src/view/shelf.ts'
@@ -361,6 +361,36 @@ describe('big moments', () => {
       const { moments, world } = createHistory(seed)
       for (const e of world.events) if (e.type === 'feud' || e.type === 'eruption') expect(moments).toContain(e.year)
       expect(moments.size, seed).toBeLessThan(26)
+    }
+  })
+})
+
+describe('what the years stop for', () => {
+  it('is every prayer, war and peace, and not too much else', () => {
+    for (const seed of SEEDS) {
+      const { stops, lines } = createHistory(seed)
+      for (const [year, about] of stops) for (const { event } of about) expect(event.year).toBe(year)
+      const shown = new Set([...stops.values()].flat())
+      for (const line of lines) if (['prayer', 'feud', 'peace'].includes(line.event.type)) expect(shown, seed).toContain(line)
+      expect(stops.has(1)).toBe(false)
+      expect(stops.size, seed).toBeLessThan(65)
+    }
+  })
+
+  it('includes what the god did', () => {
+    const { x, y } = createHistory('holm').world.towns[0]!
+    const { stops, world } = createHistory('holm', [{ power: 'rain', year: 60, x, y }])
+    expect(stops.get(60)?.map(({ event }) => event.id)).toContain(world.outcomes[0]!.event)
+  })
+})
+
+describe('a name', () => {
+  it('is known to be a town or not, for every town and ruler there is', () => {
+    for (const seed of SEEDS) {
+      const { world } = createHistory(seed)
+      const names = namesOf(world)
+      for (const { name } of world.towns) expect(names.get(name)?.town, name).toBe(true)
+      for (const { vars } of world.events) if (vars.ruler) expect(names.get(String(vars.ruler))?.town, String(vars.ruler)).toBe(false)
     }
   })
 })

@@ -207,6 +207,28 @@ Jonas has not tried this yet. The rules are the same (version 3), so saved world
 - `longestThread` in `tell.ts` can now be asked for a thread that starts at given events.
 - `npm test` only runs `test/`, so worktrees no longer count.
 
+## Built: easier to follow on a phone (2026-12-24, branch `claude/sharp-maxwell-455idf`)
+From what Jonas said after 80 years on his phone. He has not tried this yet. The rules are the same (version 3), so saved worlds and links stay as they are.
+
+**Why zooming broke:** from close by, `#bottle` got the class `close`, which is also the class of the Close buttons. So it floated and lay over the powers. It is `near` now, and `#places` clips the town buttons to the bottle.
+
+**The years stop for big news** (`stopsOf` in `history.ts`, "What the years stop for" in `main.ts`)
+- A card says what happened, in full, and the map has a ring around where. It covers the time, which stands still. "Stop for news" turns it off, and then the years slow down for `moments` as before.
+- About 41 stops in a history, 5 or 6 in the first 80 years. Prayers, wars, peace, eruptions, great hunger and sickness and the god's own acts always stop it. `MILESTONES` only do so if nothing else did within 6 years.
+- Small things go by as three headlines under the powers. Years with news go by at less than half speed, except on Fast. A tap leads to that line in the history.
+- The History tab has everything so far, with chapter titles, instead of the last seven lines.
+
+**Prayers** say who asks (`askerOf` in `tell.ts`, a name that only the telling knows), where, and until when. The card has the powers that can answer (`by` in `prayers.ts`). While aiming, gold rings show where they would.
+
+**Towns and people:** a town is written like its sign on the map, with a roof, and leads to its story. People are plain text.
+
+**On a phone:** everything needed to play fits on one screen of 390 by 664. The seed moved to the Worlds tab. The tabs stay in reach and have a way back to the map. The years wait while the map is scrolled away. Two fingers always zoom the island, it glides when let go, and two taps look closer.
+
+**Less repetition** (only wording, so no new rules version)
+- 100 or so new lines, most of them for prayers, rulers, raids and hunger. Lines that reuse a wording in the fifth century went from 45% to 16%.
+- `src/data/oddities.ts`: small things in quiet years, and tales told in parts a generation apart. They are not in the simulation, and their events have negative ids.
+- `src/data/asides.ts`: a sentence about what came before, such as the third raid on the same town.
+
 **More than 500 years?** Measured on 40 seeds over 1500 years, with three acts before 260. Speed is no problem (about 0.25 s). The content runs out:
 - Lines that reuse a wording: 12% in the third century, 45% in the fifth, 72% in the seventh, over 80% from the ninth.
 - New towns stop around 300, and by 600 no new myths come, since a story has four versions and the last comes after 300 years.
@@ -217,4 +239,4 @@ Jonas has not tried this yet. The rules are the same (version 3), so saved world
 - Vercel builds a preview for every pull request and puts `main` live. Give him the preview link, and merge when he says so.
 
 ## Next
-The plan for v1, the five features and the book are built. Jonas still has to try the quake, the stranger, the tide, sharing and saving, `alive-and-polish`, `five-features` and the book on his phone. What comes after that is his choice; `PLAN.md` has "Later ideas". If he wants longer histories, begin with what the later centuries are about (see "More than 500 years?").
+The plan for v1, the five features and the book are built. Jonas still has to try `claude/sharp-maxwell-455idf`, the quake, the stranger, the tide, sharing and saving, `alive-and-polish`, `five-features` and the book on his phone. What comes after that is his choice; `PLAN.md` has "Later ideas". If he wants longer histories, begin with what the later centuries are about (see "More than 500 years?").

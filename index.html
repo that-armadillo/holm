@@ -13,14 +13,8 @@
     <main>
       <section id="stage" aria-label="The island">
         <header>
-          <h1>Holm</h1>
-          <form>
-            <label for="seed">Seed</label>
-            <input id="seed" name="seed" maxlength="40" required autocomplete="off" spellcheck="false" />
-            <input id="rules" type="hidden" name="rules" />
-            <button>Grow island</button>
-            <button id="surprise" type="button">Surprise me</button>
-          </form>
+          <h1>Holm <small id="name"></small></h1>
+          <button id="surprise" type="button">New island</button>
         </header>
         <p id="warning" hidden></p>
         <div id="bottle">
@@ -40,8 +34,7 @@
           </div>
           <div id="telling">
             <p id="word" role="status"></p>
-            <button id="passing" type="button"></button>
-            <button id="more" type="button" aria-controls="word" aria-expanded="false" hidden>More</button>
+            <button id="passing" type="button" aria-label="Read what happened"></button>
           </div>
         </div>
         <div id="time">
@@ -50,7 +43,6 @@
             <div id="marks" aria-hidden="true"></div>
             <input id="scrub" type="range" min="1" value="1" aria-label="Year" />
           </div>
-          <p id="key"><span class="war">War</span> <span class="chapter">New chapter</span> <span class="act">Your doing</span></p>
           <div id="controls">
             <button id="play" type="button">Play</button>
             <fieldset id="speeds">
@@ -60,21 +52,37 @@
               <label><input type="radio" name="speed" value="16" /><span>Fast</span></label>
             </fieldset>
             <button id="read-book" type="button" hidden>Read the book</button>
-            <ul id="tribes"></ul>
           </div>
+          <div id="key">
+            <span class="war">War</span> <span class="chapter">Chapter</span> <span class="act">You</span>
+            <label><input id="stops" type="checkbox" checked /> Stop for news</label>
+          </div>
+          <ul id="tribes"></ul>
+          <section id="card" aria-labelledby="card-title" hidden>
+            <button id="put-away" type="button" aria-label="Close">×</button>
+            <h2 id="card-title"></h2>
+            <p id="card-text"></p>
+            <p id="card-hint" class="about"></p>
+            <div>
+              <button id="go-on" type="button"></button>
+              <button id="card-story" type="button">Read more</button>
+              <span id="card-powers" role="group" aria-label="Powers that can answer"></span>
+            </div>
+          </section>
         </div>
       </section>
       <section id="reading" aria-label="Story">
         <div id="lately">
           <div class="tabs" role="group" aria-label="What to read">
-            <button id="see-lately" type="button">Lately</button>
+            <button class="to-map" type="button">Map</button>
+            <button id="see-lately" type="button">History</button>
             <button id="see-myths" type="button">Myths</button>
             <button id="see-family" type="button">Family</button>
             <button id="see-worlds" type="button">Worlds</button>
           </div>
           <div id="news">
-            <p class="about">Pick a town or a ruin to read its story. Zoom in to watch the people.</p>
             <ul id="asking" aria-label="What towns ask of you"></ul>
+            <p class="about">Everything so far, the latest first. Pick a town, here or on the map, to read its story.</p>
             <ol></ol>
           </div>
           <div id="myths" hidden></div>
@@ -96,19 +104,28 @@
             <h3>Saved worlds</h3>
             <p id="none" class="about">None yet.</p>
             <ul></ul>
+            <h3>Grow one from a name</h3>
+            <p class="about">The same name always grows the same island.</p>
+            <form>
+              <label for="seed">Name</label>
+              <input id="seed" name="seed" maxlength="40" required autocomplete="off" spellcheck="false" />
+              <input id="rules" type="hidden" name="rules" />
+              <button>Grow</button>
+            </form>
           </div>
         </div>
         <div id="story" hidden>
           <div class="head">
             <button id="close" class="close" type="button">Close</button>
+            <button class="close to-map" type="button">Map</button>
             <h2 tabindex="-1"></h2>
             <p class="about"></p>
           </div>
-          <div id="households" role="group" aria-label="Follow a family">
-            <p class="about">Follow a family:</p>
-            <div></div>
-          </div>
           <ol></ol>
+          <details id="households">
+            <summary>Follow a family from here</summary>
+            <div></div>
+          </details>
         </div>
       </section>
     </main>

@@ -1,28 +1,31 @@
 import { NAME_STYLES } from '../data/names.ts'
 import { POWERS, type Power } from '../data/powers.ts'
 import { PRAYERS } from '../data/prayers.ts'
-import { tellEvent } from '../chronicle/tell.ts'
+import { askerOf } from '../chronicle/tell.ts'
 import { HEIGHT, tileAt, WIDTH } from '../sim/island.ts'
 import { RULES, YEARS } from '../sim/simulate.ts'
-import { EVENTS } from '../data/events.ts'
-import { nameOf, NUMBERS, type Intervention, type Prayer } from '../sim/world.ts'
+import { fill, nameOf, NUMBERS, type Intervention, type Prayer } from '../sim/world.ts'
 import { readActs, readCode, writeActs, writeCode } from './acts.ts'
 import { bookOf } from './book.ts'
 import { ART_H, ART_W, inside } from './bottle.ts'
 import { clamp, MAX_ZOOM, project, unproject, WHOLE, zoomAt, type Camera } from './camera.ts'
 import { Painter, CLOSE_FROM, SKETCH_H, SKETCH_W } from './draw.ts'
 import { familyOf, GENERATION, homeOf, householdsOf, listed, livingIn, type Family, type FamilyLine } from './family.ts'
-import { askedIn, createHistory, peoplesOf, type Line, type MythView, type Place, type Snapshot } from './history.ts'
+import { askedIn, createHistory, namesOf, type Line, type MythView, type Place, type Snapshot } from './history.ts'
 import { leadsTo, loadShelf, shelve, storeShelf } from './shelf.ts'
 import { FINE, ROOFS } from './sprites.ts'
 import { centre, tileOf } from './terrain.ts'
 
-const LATELY = 7
+/** How many headlines go by under the powers. */
+const PASSING = 3
 /** For how many years the map names a town after something happened there. */
 const NEWS = 3
-/** How long a headline stays while the years go by, in milliseconds, and how old it can be, in years. */
-const READ = 1800
+/** How old a headline can be, in years. */
 const STALE = 15
+/** A year with news in it goes by this much more slowly, unless they go by fast. */
+const NEWSY = 0.45
+/** The middle one of the speeds, in years a second. */
+const STEADY = 4
 /** How fast the years go by while something big happens, in years a second, and for how many years. */
 const EASED = 1.25
 const HELD = 2
@@ -40,6 +43,13 @@ function make(tag: string, className = '', text = ''): HTMLElement {
   return element
 }
 
+const plainButton = (text: string, onClick: () => void): HTMLButtonElement => {
+  const button = make('button', '', text) as HTMLButtonElement
+  button.type = 'button'
+  button.addEventListener('click', onClick)
+  return button
+}
+
 const asked = readCode(location.search)
 const seed = asked?.seed ?? 'holm'
 /** In the order they were done, which need not be the order of their years. */
@@ -51,6 +61,8 @@ let family: Family | null = kin ? familyOf(history, kin) : null
 const painter = new Painter(history)
 const screen = find<HTMLCanvasElement>('canvas')
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
+/** One column: the map on the first screen, what there is to read under it. */
+const narrow = matchMedia('(max-width: 820px)')
 
 const bottle = find('#bottle')
 const scrub = find<HTMLInputElement>('#scrub')
@@ -65,6 +77,8 @@ let reached = 1
 let playing = false
 let dragging = false
 let open: Place | null = null
+/** The place that has a ring around it on the map. */
+let marked: Place | null = null
 /** The power that the next pick on the island will use. */
 let aiming: Power | null = null
 /** Moves water, fire and people, also while the years stand still. */
@@ -77,13 +91,17 @@ const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1)
 
 /* Things that stay the same for the whole history */
 
-const peoples = peoplesOf(history.world)
-const NAMES = new RegExp(`\\b(${[...peoples.keys()].join('|')})\\b`)
+const names = namesOf(history.world)
+const NAMES = new RegExp(`\\b(${[...names.keys()].join('|')})\\b`)
 
-/** Every name wears the colour of its people, so it is clear whose side everyone is on. */
+/** Every name wears the colour of its people. Towns also look like their signs on the map, so that nobody takes them for a person. */
 function coloured(text: string): (Node | string)[] {
   // Splitting by a group keeps what matched, at the odd places.
-  return text.split(NAMES).map((part, i) => (i % 2 ? make('span', `people${peoples.get(part)}`, part) : part))
+  return text.split(NAMES).map((part, i) => {
+    if (i % 2 === 0) return part
+    const { people, town } = names.get(part)!
+    return make('span', `people${people}${town ? ' town' : ''}`, part)
+  })
 }
 
 function entry({ year, event, text }: { year?: number; event: Line['event'] | null; text: string }): HTMLElement {
@@ -104,6 +122,7 @@ if (asked && asked.rules !== RULES) {
 }
 
 find<HTMLInputElement>('#seed').value = seed
+find('#name').textContent = seed
 find<HTMLInputElement>('#rules').value = String(RULES)
 document.title = `Holm, grown from ${seed}`
 scrub.max = String(YEARS)
@@ -111,6 +130,9 @@ scrub.max = String(YEARS)
 /* Things that change when the god does something */
 
 let lately: { line: Line; item: HTMLElement }[] = []
+let headings: { from: number; item: HTMLElement }[] = []
+/** The years in which there is something to read. */
+let newsy = new Set<number>()
 let buttons: { place: Place; button: HTMLButtonElement; plea: HTMLElement }[] = []
 /** On the timeline, wars and chapters, with the years they run from and to. */
 let marks: { mark: HTMLElement; from: number; to: number }[] = []
@@ -118,7 +140,14 @@ let marks: { mark: HTMLElement; from: number; to: number }[] = []
 const share = (y: number) => `${((y - 1) / (YEARS - 1)) * 100}%`
 function showHistory(): void {
   lately = history.lines.map((line) => ({ line, item: entry(line) }))
-  find('#news ol').replaceChildren(...lately.map(({ item }) => item).toReversed())
+  newsy = new Set(history.lines.map(({ event }) => event.year))
+  headings = history.chapters.map(({ title, from }) => ({ from, item: make('li', 'heading', title) }))
+  // The latest first, each chapter under its title.
+  const chapters = headings.map(({ from, item }, i) => {
+    const to = headings[i + 1]?.from ?? Infinity
+    return [item, ...lately.filter(({ line }) => line.event.year >= from && line.event.year < to).map((each) => each.item).toReversed()]
+  })
+  find('#news ol').replaceChildren(...chapters.toReversed().flat())
 
   buttons = history.places.map((place) => {
     const button = make('button', 'place') as HTMLButtonElement
@@ -128,6 +157,8 @@ function showHistory(): void {
     tag.append(plea)
     button.append(tag)
     button.addEventListener('click', (e) => {
+      // From close by a finger can be more exact than a whole town.
+      if (aiming && e.detail > 0 && camera.zoom >= CLOSE_FROM) return
       e.stopPropagation()
       if (aiming) act(place)
       else openStory(place)
@@ -166,46 +197,37 @@ function showMarks(): void {
 
 /* The god */
 
-const more = find('#more')
-
 function say(text: string): void {
   find('#word').replaceChildren(...coloured(text))
-  unfold(false)
 }
 
-/** Shows two lines, with a way to read the rest if there is more. */
-function unfold(whole: boolean): void {
-  const word = find('#word')
-  word.classList.toggle('whole', whole)
-  more.hidden = !whole && word.scrollHeight <= word.clientHeight + 1
-  more.textContent = whole ? 'Less' : 'More'
-  more.setAttribute('aria-expanded', String(whole))
-}
-
-more.addEventListener('click', () => unfold(!find('#word').classList.contains('whole')))
-
-const powers = (Object.keys(POWERS) as Power[]).map((power) => {
+function powerButton(power: Power): HTMLButtonElement {
   const { name, cost } = POWERS[power]
-  const button = make('button', '', `${name} `) as HTMLButtonElement
-  button.type = 'button'
+  const button = plainButton(`${name} `, () => aim(aiming === power ? null : power))
   button.append(make('small', '', String(cost)))
   button.setAttribute('aria-label', `${name}, costs ${cost} belief`)
-  button.addEventListener('click', () => aim(aiming === power ? null : power))
-  find('#powers').append(button)
-  return { power, button }
-})
+  return button
+}
+const powers = (Object.keys(POWERS) as Power[]).map((power) => ({ power, button: powerButton(power) }))
+find('#powers').append(...powers.map(({ button }) => button))
 
 function aim(power: Power | null): void {
   aiming = power
   if (power) playing = false
   bottle.classList.toggle('aiming', power !== null)
-  say(power ? POWERS[power].aim : '')
+  putAway()
+  const waiting = power ? askedIn(history.world, year).filter((p) => PRAYERS[p.kind].by.includes(power)) : []
+  const wishes = waiting.map((p) => ` ${history.world.towns[p.town]!.name} asks ${PRAYERS[p.kind].ask}: the gold rings show where.`)
+  say(power ? POWERS[power].aim + wishes.join('') : '')
   render()
   look()
 }
 
-/** Grows the island again with these acts. Everything before `from` stays as it was, and what comes after has not been seen yet. */
-function rewrite(next: Intervention[], from: number): void {
+/**
+ * Grows the island again with these acts. Everything before `from` stays as it was, and what comes after has not been
+ * seen yet. Gives back what to say if that undid something else.
+ */
+function rewrite(next: Intervention[], from: number): string {
   const { outcomes } = history.world
   const had = new Set(outcomes.filter((o) => o.event !== null).map((o) => o.act))
   acts = next
@@ -215,18 +237,22 @@ function rewrite(next: Intervention[], from: number): void {
   painter.follow(history)
   painter.prepare()
   const lost = history.world.outcomes.find((o) => o.event === null && had.has(o.act))
-  if (lost) say(`Your ${lost.act.power} in ${lost.act.year} no longer happens: ${lost.refused === 'belief' ? 'too little belief by then' : 'nothing is there now'}.`)
+  const undone = lost ? `Your ${lost.act.power} in ${lost.act.year} no longer happens: ${lost.refused === 'belief' ? 'too little belief by then' : 'nothing is there now'}.` : ''
 
   window.history.replaceState(null, '', `?${onScreen()}`)
   showHistory()
   fillFamily()
   note('')
   showWorlds()
-  const same = open && history.places.find((p) => p.x === open!.x && p.y === open!.y)
+  const again = (place: Place | null) => (place && history.places.find((p) => p.x === place.x && p.y === place.y)) ?? null
+  const same = again(open)
+  marked = again(marked)
   open = null
+  putAway()
   if (same) fillStory(same)
   render()
   look()
+  return undone
 }
 
 /** The year on show is over, so an act belongs to the next one. */
@@ -241,19 +267,141 @@ function act(at: { x: number; y: number }): void {
   aim(null)
   year++
   owed = 0
-  rewrite([...acts, done], year)
-  if (find('#word').textContent) return
+  const undone = rewrite([...acts, done], year)
   const answered = history.world.events.filter((e) => e.type === 'answer' && e.causes[1] === outcome.event).map((e) => String(e.vars.town))
-  const thanks = answered.length > 0 ? `You answered ${listed(answered)}. ` : ''
-  say(thanks + (history.lines.find(({ event }) => event.id === outcome.event)?.text ?? ''))
+  const thanks = answered.length > 0 ? `You answered ${listed(answered)}.` : ''
+  showCards([{ line: lineOf(outcome.event), hint: [thanks, undone].filter(Boolean).join(' ') }])
 }
 
 find('#undo').addEventListener('click', () => {
   const last = acts.at(-1)
   if (!last) return
   aim(null)
-  say(`Your ${last.power} in ${last.year} never happened.`)
-  rewrite(acts.slice(0, -1), last.year)
+  say(rewrite(acts.slice(0, -1), last.year) || `Your ${last.power} in ${last.year} never happened.`)
+})
+
+/* What the years stop for */
+
+/** One thing to read in peace, while the map shows where it is. */
+interface Card {
+  line: Line
+  hint?: string
+}
+
+const card = find('#card')
+/** The first one is on show. */
+let cards: Card[] = []
+
+const lineOf = (event: number): Line => history.lines.find((line) => line.event.id === event)!
+const prayerIn = ({ line }: Card): Prayer | undefined => history.world.prayers.find((p) => p.event === line.event.id)
+const wishOf = (p: Prayer) => `${askerOf(history.world, history.world.events[p.event]!)} of ${history.world.towns[p.town]!.name} asks ${PRAYERS[p.kind].ask}`
+
+function showCards(next: Card[]): void {
+  if (aiming) aim(null)
+  playing = false
+  cards = next
+  say('')
+  fillCard()
+}
+
+/** Without going on. */
+function putAway(): void {
+  cards = []
+  card.hidden = true
+}
+
+function fillCard(): void {
+  const { line, hint } = cards[0]!
+  const { event, text } = line
+  const prayer = prayerIn(cards[0]!)
+  const town = history.world.towns.find((t) => t.id === event.town)
+  find('#card-title').replaceChildren(make('b', '', `${event.year} `), ...coloured(prayer ? wishOf(prayer) : capital(nameOf(event))))
+  find('#card-text').replaceChildren(...coloured(text))
+  find('#card-hint').replaceChildren(...coloured(hint ?? (prayer ? howTo(prayer) : '')))
+  find('#go-on').textContent = cards.length > 1 ? `Next (${cards.length - 1} more)` : 'Go on'
+  const { belief } = snapshotOf(year)
+  const answers = prayer && isOpenPrayer(prayer) ? PRAYERS[prayer.kind].by : []
+  if (answers.length > 0 && cards.length === 1) find('#go-on').textContent = 'Let them wait'
+  find('#card-story').hidden = answers.length > 0
+  find('#card-powers').replaceChildren(
+    ...answers.map((power) => {
+      const button = powerButton(power)
+      button.disabled = belief < POWERS[power].cost
+      return button
+    }),
+  )
+  card.hidden = false
+  mark((town && history.places.find((p) => p.x === town.x && p.y === town.y)) ?? null)
+  render()
+  if (narrow.matches && bottle.getBoundingClientRect().top < 0) toMap()
+  find('#go-on').focus({ preventScroll: true })
+}
+
+const isOpenPrayer = (p: Prayer) => askedIn(history.world, year).includes(p)
+
+/** How a prayer can be answered, and whether there is belief enough for it. */
+function howTo(p: Prayer): string {
+  const { how, by } = PRAYERS[p.kind]
+  const { belief } = snapshotOf(year)
+  if (!isOpenPrayer(p)) return ''
+  const words = fill(how, { town: history.world.towns[p.town]!.name, foe: history.world.tribes[p.tribe === 0 ? 1 : 0].name, until: String(p.until) })
+  const cheapest = by.reduce((a, b) => (POWERS[b].cost < POWERS[a].cost ? b : a))
+  return belief >= POWERS[cheapest].cost ? words : `${words} ${POWERS[cheapest].name} costs ${POWERS[cheapest].cost} belief, and you have ${Math.floor(belief)}.`
+}
+
+/** The towns where a prayer can be answered. */
+function wantedBy(p: Prayer, now: Snapshot): number[] {
+  if (p.kind !== 'revenge') return [p.town]
+  return now.towns.filter((t) => t.tribe !== p.tribe && t.goneSince === null && !t.freeUnder).map((t) => t.id)
+}
+
+/** Puts a ring around a place, and brings it into view if the island is seen from close by. */
+function mark(place: Place | null): void {
+  marked = place
+  if (place && goal.zoom > 1) moveTo({ ...centre(place), zoom: goal.zoom })
+}
+
+function toMap(): void {
+  scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' })
+}
+
+function goOn(): void {
+  if (cards.length > 1) {
+    cards = cards.slice(1)
+    fillCard()
+  } else if (year === YEARS) {
+    putAway()
+    render()
+    openBook()
+  } else setPlaying(true)
+}
+
+find('#go-on').addEventListener('click', goOn)
+find('#put-away').addEventListener('click', () => {
+  putAway()
+  render()
+  playButton.focus({ preventScroll: true })
+})
+find('#card-story').addEventListener('click', () => {
+  const { line } = cards[0]!
+  putAway()
+  readAt(line)
+})
+for (const button of document.querySelectorAll('.to-map')) button.addEventListener('click', toMap)
+
+const STOPS_KEY = 'holm.stops'
+const stopsBox = find<HTMLInputElement>('#stops')
+try {
+  stopsBox.checked = localStorage.getItem(STOPS_KEY) !== 'no'
+} catch {
+  // Then it stops, as it does for everyone who has not said otherwise.
+}
+stopsBox.addEventListener('change', () => {
+  try {
+    localStorage.setItem(STOPS_KEY, stopsBox.checked ? 'yes' : 'no')
+  } catch {
+    // It still counts until the page is closed.
+  }
 })
 
 /* What people make of the god */
@@ -278,6 +426,25 @@ find('#see-lately').addEventListener('click', () => read('lately'))
 find('#see-myths').addEventListener('click', () => read('myths'))
 find('#see-family').addEventListener('click', () => read('family'))
 find('#see-worlds').addEventListener('click', () => read('worlds'))
+
+/** Opens the whole history at one thing that happened. */
+function readAt(line: Line): void {
+  playing = false
+  open = null
+  read('lately')
+  for (const each of lately) each.item.classList.toggle('here', each.line === line)
+  lately.find((each) => each.line === line)?.item.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' })
+}
+
+// A town is a way to its story, wherever it is named.
+for (const text of [find('#reading'), card]) {
+  text.addEventListener('click', (e) => {
+    const name = (e.target as Element).closest('.town')
+    if (!name || name.closest('button')) return
+    const place = history.places.findLast((p) => p.name === name.textContent)
+    if (place) openStory(place)
+  })
+}
 
 /** The newest version of a story, beside what really happened. */
 function mythCard({ tribe, figure, truth, told }: MythView): HTMLElement {
@@ -517,12 +684,6 @@ function note(text: string): void {
   link.hidden = true
 }
 
-const plainButton = (text: string, onClick: () => void): HTMLButtonElement => {
-  const button = make('button', '', text) as HTMLButtonElement
-  button.type = 'button'
-  button.addEventListener('click', onClick)
-  return button
-}
 
 /** Shows the shelf as it now is, which another tab may have changed. */
 function showWorlds(): void {
@@ -650,22 +811,19 @@ function fillStory(place: Place): void {
   find('#story ol').replaceChildren(...storyItems.map(({ item }) => item))
 }
 
-/** From its beginning, or at one event in it. */
-function openStory(place: Place, at?: Line): void {
+/** How far down the page the story was opened from, if that was not the map. */
+let cameFrom: number | null = null
+
+function openStory(place: Place): void {
+  // Down in the history, closing the story leads back to the same line.
+  if (!open) cameFrom = narrow.matches && find('#reading').getBoundingClientRect().top < 0 ? scrollY : null
+  playing = playing && !narrow.matches
+  putAway()
   fillStory(place)
   render()
   story.scrollTop = 0
   find('#story h2').focus({ preventScroll: true })
-  const here = at && storyItems.find(({ line }) => line.event.id === at.event.id)?.item
-  if (here) {
-    here.classList.add('here')
-    here.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' })
-    return
-  }
-  // On a phone the story is below the bottle.
-  if (find('#reading').getBoundingClientRect().top > innerHeight - 160) {
-    find('#time').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' })
-  }
+  if (narrow.matches) find('#reading').scrollIntoView({ behavior: calm.matches || cameFrom !== null ? 'auto' : 'smooth' })
 }
 
 function closeStory(): void {
@@ -675,21 +833,22 @@ function closeStory(): void {
   open = null
   render()
   if (hadFocus && !button?.hidden) button?.focus({ preventScroll: true })
-  // Far down a long story on a phone, the shorter list would begin above the screen.
+  // On a phone the story took the place of what was read before, or was opened from the map.
   const reading = find('#reading')
-  if (reading.getBoundingClientRect().top < 0) reading.scrollIntoView()
+  if (cameFrom !== null) scrollTo(0, cameFrom)
+  else if (reading.getBoundingClientRect().top < 0) reading.scrollIntoView()
 }
 
 /** What a town wants from the god, and what it has learned to expect. */
 function pleas(town: { id: number }): string {
-  const { prayers, events } = history.world
+  const { prayers } = history.world
   const asked = askedIn(history.world, year).find((p) => p.town === town.id)
   const past = prayers.filter((p) => p.town === town.id && p.ended && p.ended.year <= year && p.ended.how !== 'dropped')
   const heard = past.filter((p) => p.ended!.how === 'heard').length
   const count = (n: number) => NUMBERS[n] ?? n
   const memory =
     past.length === 0 ? '' : past.length === 1 ? ` You ${heard ? 'answered' : 'did not answer'} its only prayer so far.` : ` You have answered ${count(heard)} of its ${count(past.length)} prayers.`
-  return memory + (asked ? ` ${tellEvent(history.world, events[asked.event]!)} You have until ${asked.until}.` : '')
+  return memory + (asked ? ` It asks ${PRAYERS[asked.kind].ask}, until ${asked.until}.` : '')
 }
 
 function about(place: Place, now: Snapshot): string {
@@ -718,7 +877,7 @@ function paint(): void {
 function look(): void {
   const pixel = bottle.clientWidth / ART_W
   const above: { x: number; y: number }[] = []
-  for (const { place, button } of buttons) {
+  for (const { place, button, plea } of buttons) {
     const { x, y } = centre(place)
     const at = project(camera, x + 0.5, y + 0.5)
     button.style.left = `${(at.x / ART_W) * 100}%`
@@ -728,10 +887,14 @@ function look(): void {
     const low = at.y * pixel < 17 * camera.zoom + (button.classList.contains('asks') ? 48 : 28) || (!button.hidden && crowded)
     if (!low && !button.hidden) above.push(at)
     button.classList.toggle('low', low)
+    // Names near the side move in, so that they can be read. About as wide as their letters.
+    const half = Math.max(place.name.length * 9, plea.textContent!.length * 7) / 2 + 8
+    const nudge = Math.max(0, half - at.x * pixel) - Math.max(0, at.x * pixel + half - ART_W * pixel)
+    button.style.setProperty('--nudge', `${nudge}px`)
     button.classList.toggle('away', !inside(Math.round(at.x), Math.round(at.y)))
   }
   bottle.style.setProperty('--closeness', String(camera.zoom))
-  bottle.classList.toggle('close', camera.zoom >= 2)
+  bottle.classList.toggle('near', camera.zoom >= 2)
   bottle.classList.toggle('zoomed', camera.zoom > 1)
   zoomIn.disabled = goal.zoom >= MAX_ZOOM
   zoomOut.disabled = goal.zoom <= 1
@@ -754,34 +917,46 @@ function render(): void {
   find('#speeds').hidden = year === YEARS
   readBook.hidden = year !== YEARS
 
+  const wish = cards[0] && prayerIn(cards[0])
   const belief = Math.floor(now.belief)
   find<HTMLMeterElement>('meter').value = belief
   find('#belief b').textContent = String(belief)
   for (const { power, button } of powers) {
     button.disabled = year === YEARS || now.belief < POWERS[power].cost
     button.setAttribute('aria-pressed', String(aiming === power))
+    button.classList.toggle('apt', wish !== undefined && PRAYERS[wish.kind].by.includes(power))
   }
   if (aiming && powers.find(({ power }) => power === aiming)!.button.disabled) aim(null)
   find<HTMLButtonElement>('#undo').disabled = acts.length === 0
 
   const past = lately.filter(({ line }) => line.event.year <= year)
-  const shown = new Set(past.slice(-LATELY))
-  for (const each of lately) each.item.hidden = !shown.has(each)
+  const column = find('#lately')
+  const tall = column.scrollHeight
+  for (const { line, item } of lately) item.hidden = line.event.year > year
+  for (const { from, item } of headings) item.hidden = from > year
+  // Beside the bottle, what is being read stays where it is when something is added above it.
+  if (column.scrollTop > 0 && reading === 'lately') column.scrollTop += column.scrollHeight - tall
   const news = new Set(past.filter(({ line }) => year - line.event.year < NEWS).map(({ line }) => line.event.town))
 
   showPassing(past)
 
   const asked = askedIn(history.world, year)
   showAsking(asked)
+  const wanted = new Set((aiming ? asked.filter((p) => PRAYERS[p.kind].by.includes(aiming!)) : wish ? [wish] : []).flatMap((p) => wantedBy(p, now)))
+  const told = card.hidden ? '' : find('#card-text').textContent!
+  bottle.classList.toggle('telling', !card.hidden)
   for (const { place, button, plea } of buttons) {
     const town = now.towns.find((t) => t.x === place.x && t.y === place.y)
-    const wish = town && asked.find((p) => p.town === town.id)
+    const plead = town && asked.find((p) => p.town === town.id)
     button.hidden = !town
-    button.classList.toggle('asks', wish !== undefined)
-    plea.textContent = wish ? `asks ${PRAYERS[wish.kind].ask}` : ''
+    button.classList.toggle('asks', plead !== undefined)
+    plea.textContent = plead ? `asks ${PRAYERS[plead.kind].ask}` : ''
     button.classList.toggle('open', place === open)
+    button.classList.toggle('marked', place === marked)
+    button.classList.toggle('wanted', town !== undefined && wanted.has(town.id))
+    button.classList.toggle('named', told.includes(place.name))
     button.classList.toggle('news', town !== undefined && news.has(town.id))
-    button.setAttribute('aria-label', town && town.goneSince !== null ? `Ruins of ${place.name}` : wish ? `${place.name}, ${plea.textContent}` : place.name)
+    button.setAttribute('aria-label', town && town.goneSince !== null ? `Ruins of ${place.name}` : plead ? `${place.name}, ${plea.textContent}` : place.name)
   }
 
   find('#tribes').replaceChildren(
@@ -823,10 +998,10 @@ function render(): void {
   paint()
 }
 
-/** The last big thing that happened, for those who cannot see the list of news. */
+/** The last things that happened, for those who cannot see the history. */
 const passing = find('#passing')
-let headline: Line | FamilyLine | undefined
-let headlineAt = 0
+let headlines: (Line | FamilyLine)[] = []
+let passingShown = ''
 let pleasShown = ''
 
 /** What towns want, above the news. */
@@ -836,43 +1011,48 @@ function showAsking(asked: Prayer[]): void {
   pleasShown = shown
   find('#asking').replaceChildren(
     ...asked.map((p) => {
-      const town = history.world.towns[p.town]!
       const row = make('li')
-      const button = plainButton('', () => openStory(history.places.find((o) => o.x === town.x && o.y === town.y)!))
-      button.append(...coloured(town.name), ` asks ${PRAYERS[p.kind].ask}, until ${p.until}`)
+      const button = plainButton('', () => {
+        open = null
+        showCards([{ line: lineOf(p.event) }])
+      })
+      button.append(...coloured(`${wishOf(p)}, until ${p.until}`))
       row.append(button)
       return row
     }),
   )
 }
 
+const yearOf = (news: Line | FamilyLine) => ('headline' in news ? news.year : news.event.year)
+
 function showPassing(past: typeof lately): void {
-  const latest = past.findLast(({ line }) => {
-    const { type } = line.event
-    return EVENTS[type].weight === 3 || type === 'plague' || type === 'famine' || type === 'myth'
-  })?.line
-  const ours = family?.lines.findLast((line) => line.headline !== null && line.year <= year)
-  // What happens to one's own people comes first.
-  const news = ours && ours.year >= (latest?.event.year ?? 0) ? ours : latest
-  const at = news && ('headline' in news ? news.year : news.event.year)
-  const next = at !== undefined && year - at < STALE ? news : undefined
-  if (next === headline || (playing && !history.moments.has(year) && performance.now() - headlineAt < READ)) return
-  headline = next
-  headlineAt = performance.now()
-  passing.replaceChildren(...(next ? [make('b', '', String(at)), ...coloured(capital('headline' in next ? next.headline! : nameOf(next.event)))] : []))
+  const ours = (family?.lines ?? []).filter((line) => line.headline !== null && line.year <= year)
+  headlines = [...past.slice(-PASSING).map(({ line }) => line), ...ours.slice(-PASSING)]
+    .filter((news) => year - yearOf(news) < STALE)
+    // What happens to one's own people comes first.
+    .toSorted((a, b) => yearOf(b) - yearOf(a) || Number('headline' in b) - Number('headline' in a))
+    .slice(0, PASSING)
+  const texts = headlines.map((news) => capital('headline' in news ? news.headline! : nameOf(news.event)))
+  const shown = texts.join('\n')
+  if (passingShown === shown) return
+  passingShown = shown
+  passing.replaceChildren(
+    ...headlines.map((news, i) => {
+      const row = make('span', 'headline' in news ? 'ours' : '')
+      row.append(make('b', '', String(yearOf(news))), ...coloured(texts[i]!))
+      return row
+    }),
+  )
 }
 
-passing.addEventListener('click', () => {
-  if (!headline) return
-  if ('headline' in headline) {
-    read('family')
-    find('#reading').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' })
-    return
-  }
-  const { event } = headline
-  const town = history.world.towns.find((t) => t.id === event.town)
-  const place = town && history.places.find((p) => p.x === town.x && p.y === town.y)
-  if (place) openStory(place, headline)
+passing.addEventListener('click', (e) => {
+  const row = (e.target as Element).closest('#passing > span')
+  const news = headlines[row ? [...passing.children].indexOf(row) : 0]
+  if (!news) return
+  if (!('headline' in news)) return readAt(news)
+  playing = false
+  read('family')
+  find('#reading').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' })
 })
 
 /* Time */
@@ -883,7 +1063,11 @@ function setPlaying(on: boolean): void {
   if (on && year === YEARS) year = 1
   if (on && aiming) aim(null)
   // What was said about the last act has been read by now.
-  if (on) say('')
+  if (on) {
+    say('')
+    putAway()
+    marked = null
+  }
   playing = on
   rate = speed()
   render()
@@ -892,20 +1076,31 @@ function setPlaying(on: boolean): void {
 /** How fast the years go by right now. */
 let rate = 0
 
-/** Lets time pass, more slowly for a while when a war or a disaster comes. */
+/** Lets time pass, more slowly when there is something to read. It stops for what nobody should miss, if that is wanted. */
 function advance(passed: number): void {
   const wanted = speed()
-  const busy = Array.from({ length: HELD }, (_, i) => year - i).some((y) => history.moments.has(y))
-  rate = busy ? Math.min(wanted, EASED) : rate + (wanted - rate) * (1 - Math.exp(-passed * 3))
+  const stopping = stopsBox.checked
+  const busy = !stopping && Array.from({ length: HELD }, (_, i) => year - i).some((y) => history.moments.has(y))
+  const most = busy ? EASED : newsy.has(year) && wanted <= STEADY ? wanted * NEWSY : wanted
+  rate = Math.min(most, rate + (wanted - rate) * (1 - Math.exp(-passed * 3)))
   owed += passed * rate
   const before = year
   while (owed >= 1 && year < YEARS) {
     owed--
     year++
     // Never past the year in which it begins, however fast it goes.
-    if (history.moments.has(year)) owed = 0
+    if (stopping ? history.stops.has(year) : history.moments.has(year)) owed = 0
   }
   if (year === before) return
+  const stop = stopping && year < YEARS && history.stops.get(year)
+  if (stop) {
+    if (year > reached) {
+      reached = year
+      showMarks()
+    }
+    showCards(stop.map((line) => ({ line })))
+    return
+  }
   if (year === YEARS) playing = false
   render()
   if (year === YEARS) openBook()
@@ -941,8 +1136,6 @@ function frame(time: number): void {
  * shrinks it to size, so art pixels look even at any scale.
  */
 function fit(): void {
-  // Scrolling on a phone hides the address bar, which counts as a resize. What is open stays open.
-  unfold(find('#word').classList.contains('whole'))
   const beside = innerWidth > 820
   const wide = beside ? find('#stage').clientWidth : document.documentElement.clientWidth - 6
   // Everything above and below the bottle stays on screen with it.
@@ -975,7 +1168,8 @@ function onBottle(e: { clientX: number; clientY: number }): { x: number; y: numb
 
 function zoomBy(factor: number): void {
   // With a story open, that town is what they want to see.
-  const middle = open && factor > 1 ? centre(open) : goal
+  const wanted = open ?? marked
+  const middle = wanted && factor > 1 ? centre(wanted) : goal
   moveTo({ x: middle.x, y: middle.y, zoom: goal.zoom * factor })
 }
 
@@ -1002,13 +1196,24 @@ bottle.addEventListener(
 const fingers = new Map<number, { x: number; y: number }>()
 let dragged = false
 let travelled = 0
+/** How fast one finger moves the island, in art pixels a millisecond, and when it last did. */
+let pace = { x: 0, y: 0, at: 0 }
+/** For how long the island glides on after it is let go, in milliseconds. */
+const GLIDE = 130
+
+// Two fingers on the island are for the island, or the browser would scroll or zoom the whole page with them.
+bottle.addEventListener('touchmove', (e) => e.touches.length > 1 && e.cancelable && e.preventDefault(), { passive: false })
+bottle.addEventListener('gesturestart', (e) => e.preventDefault())
 
 bottle.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return
   if (fingers.size === 0) {
     dragged = false
     travelled = 0
+    // A finger stops an island that is still gliding.
+    if (goal !== camera) moveTo(camera)
   }
+  pace = { x: 0, y: 0, at: e.timeStamp }
   fingers.set(e.pointerId, onBottle(e))
 })
 addEventListener('pointermove', (e) => {
@@ -1028,13 +1233,19 @@ addEventListener('pointermove', (e) => {
     moveTo(zoomAt(camera, apart(after) / apart(before), (after.x + other.x) / 2, (after.y + other.y) / 2), true)
   } else if (camera.zoom > 1) {
     bottle.classList.add('dragging')
+    const passed = Math.max(1, e.timeStamp - pace.at)
+    const mix = Math.min(1, passed / 40)
+    pace = { x: pace.x + (dx / passed - pace.x) * mix, y: pace.y + (dy / passed - pace.y) * mix, at: e.timeStamp }
     moveTo({ ...camera, x: camera.x - dx / camera.zoom, y: camera.y - dy / camera.zoom }, true)
   }
 })
 for (const end of ['pointerup', 'pointercancel'] as const) {
   addEventListener(end, (e) => {
-    fingers.delete(e.pointerId)
-    if (fingers.size === 0) bottle.classList.remove('dragging')
+    if (!fingers.delete(e.pointerId) || fingers.size > 0) return
+    if (bottle.classList.contains('dragging') && e.timeStamp - pace.at < 60) {
+      moveTo({ ...camera, x: camera.x - (pace.x * GLIDE) / camera.zoom, y: camera.y - (pace.y * GLIDE) / camera.zoom })
+    }
+    bottle.classList.remove('dragging')
   })
 }
 // Letting go after a drag is not a click on whatever is there.
@@ -1064,15 +1275,25 @@ find('#surprise').addEventListener('click', () => {
 scrub.addEventListener('input', () => {
   year = Number(scrub.value)
   owed = 0
+  putAway()
+  marked = null
   render()
 })
 scrub.addEventListener('pointerdown', () => (dragging = true))
 for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => (dragging = false))
 playButton.addEventListener('click', () => setPlaying(!playing))
 find('#close').addEventListener('click', closeStory)
+let tapped = { x: 0, y: 0, at: -Infinity }
 bottle.addEventListener('click', (e) => {
-  if (!aiming) return closeStory()
   const { x, y } = onBottle(e)
+  if (!aiming) {
+    // Twice in the same spot looks closer, or takes in the whole island again.
+    const twice = e.timeStamp - tapped.at < 350 && Math.hypot(x - tapped.x, y - tapped.y) < 25
+    tapped = { x, y, at: twice ? -Infinity : e.timeStamp }
+    if (twice) moveTo(goal.zoom >= MAX_ZOOM * 0.8 ? WHOLE : zoomAt(goal, 2.2, x, y))
+    else closeStory()
+    return
+  }
   const spot = unproject(camera, x, y)
   const tile = tileOf(spot.x, spot.y)
   if (tile.x < 0 || tile.y < 0 || tile.x >= WIDTH || tile.y >= HEIGHT) say('That is beyond your island.')
@@ -1082,7 +1303,10 @@ addEventListener('keydown', (e) => {
   if (book.open) return
   if (e.key === 'Escape') {
     if (aiming) aim(null)
-    else closeStory()
+    else if (!card.hidden) {
+      putAway()
+      render()
+    } else closeStory()
   }
   if (!(e.target as Element).closest('input') && !e.metaKey && !e.ctrlKey) {
     if (e.key === '+' || e.key === '=') zoomBy(1.7)
@@ -1099,6 +1323,10 @@ addEventListener('keydown', (e) => {
   }
 })
 addEventListener('resize', fit)
+// On a phone nobody watches the island while they read, so the years wait for them.
+new IntersectionObserver(([seen]) => {
+  if (narrow.matches && playing && !seen!.isIntersecting) setPlaying(false)
+}).observe(bottle)
 
 /* A phone throws pages away when it needs the room. This finds the year again. */
 const YEAR_KEY = 'holm.year'
