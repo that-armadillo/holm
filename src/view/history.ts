@@ -1,4 +1,6 @@
 import { consequences, Reader, say, tell, type Entry } from '../chronicle/tell.ts'
+import type { MythKind } from '../data/myths.ts'
+import { figureOf, stanceOf, type Stance } from '../sim/faith.ts'
 import { simulate } from '../sim/simulate.ts'
 import type { HistoryEvent, Intervention, World } from '../sim/world.ts'
 
@@ -22,7 +24,16 @@ export interface Snapshot {
   year: number
   /** One per place. A town built on a ruin replaces it. */
   towns: TownView[]
-  tribes: { name: string; ruler: string; title: string; capital: number; building: boolean }[]
+  tribes: {
+    name: string
+    ruler: string
+    title: string
+    capital: number
+    building: boolean
+    /** What they think of the god, if they think of it. */
+    stance: Stance | null
+    temple: { town: number; faith: 'worship' | 'fear' } | null
+  }[]
   war: boolean
   /** The two towns that trade, by id. */
   pact: [number, number] | null
@@ -40,6 +51,16 @@ export interface Place {
   story: Line[]
 }
 
+/** One tribe's story, next to what really happened. */
+export interface MythView {
+  tribe: number
+  kind: MythKind
+  figure: string
+  truth: Line
+  /** The versions, from the first to the most wrong. The figure has a name from the second. */
+  told: Line[]
+}
+
 export interface History {
   world: World
   /** snapshots[0] is year 1. */
@@ -47,6 +68,7 @@ export interface History {
   chapters: { title: string; from: number }[]
   lines: Line[]
   places: Place[]
+  myths: MythView[]
   /** Events that people trace back to the god. */
   touched: Set<number>
 }
@@ -77,6 +99,8 @@ function snapshot(w: World): Snapshot {
       title: t.style.title.replace(/^an? /, ''),
       capital: t.capital,
       building: t.building !== null,
+      stance: stanceOf(t),
+      temple: t.temple && { town: t.temple.town, faith: t.temple.faith },
     })),
     war: w.war !== null,
     pact: w.pact && [...w.pact.towns],
@@ -105,6 +129,15 @@ function placesOf(w: World, lines: Entry[]): Place[] {
   return [...places.values()]
 }
 
+function mythsOf(w: World, lines: Line[]): MythView[] {
+  const line = (id: number) => lines.find(({ event }) => event.id === id)!
+  return w.tribes.flatMap((tribe, i) =>
+    tribe.myths
+      .filter((myth) => myth.told.length > 0)
+      .map((myth) => ({ tribe: i, kind: myth.kind, figure: figureOf(myth).name, truth: line(myth.acts[0]!), told: myth.told.map(line) })),
+  )
+}
+
 /** Runs the whole history once and keeps every year, so that any year can be shown at once. */
 export function createHistory(seed: string, acts: Intervention[] = []): History {
   const snapshots: Snapshot[] = []
@@ -117,6 +150,7 @@ export function createHistory(seed: string, acts: Intervention[] = []): History 
     chapters: told.map(({ title, from }) => ({ title, from })),
     lines,
     places: placesOf(world, lines),
+    myths: mythsOf(world, lines),
     touched: consequences(world, ...world.outcomes.flatMap(({ event }) => event ?? [])),
   }
 }

@@ -215,7 +215,10 @@ export class Painter {
   private buildings(town: TownView, now: Snapshot, fire: number | null, graves: boolean): Thing[] {
     const colours = town.freeUnder ? FREE_ROOF : ROOFS[town.tribe]!
     const isCapital = now.tribes[town.tribe]!.capital === town.id
+    const { temple } = now.tribes[town.tribe]!
     const wanted = housesIn(town)
+    // In the smallest towns there are only two houses.
+    const holy = temple?.town === town.id ? Math.min(2, wanted - 1) : -1
     const free = spots(town, 0, 60, 3.9).filter(
       ({ x, y }, i) => i === 0 || [[-2, 0], [2, 0], [0, -2]].every(([dx, dy]) => this.onLand(x + dx!, y + dy!)),
     )
@@ -223,6 +226,7 @@ export class Painter {
       if (i === 0 && isCapital) return { x, y: y + 2, picture: 'hall', colours }
       if (i === 1 && town.wonder) return { x, y: y + 1, picture: 'wonder' }
       if (i === 1 && isCapital && now.tribes[town.tribe]!.building) return { x, y: y + 1, picture: 'scaffold' }
+      if (i === holy) return { x, y: y + 1, picture: temple!.faith === 'worship' ? 'temple' : 'dolmen' }
       return { x, y: y + 1, picture: i % 3 === 2 ? 'hut' : 'house', colours }
     })
     if (fire !== null) {

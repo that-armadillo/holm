@@ -28,9 +28,10 @@ import {
   type Tribe,
   type World,
 } from './world.ts'
+import { boldness, devotion, witness } from './faith.ts'
 import { EVENTS } from '../data/events.ts'
 
-const aggression = (t: Tribe) => t.temperament.aggression * t.ruler.trait.aggression
+const aggression = (t: Tribe) => t.temperament.aggression * t.ruler.trait.aggression * boldness(t)
 /** Paths wear in over time, so the far side of the island gets closer. */
 const near = (w: World, a: Town, b: Town) => distance(a, b) <= 16 + Math.min(24, w.year / 10)
 const byId = (w: World, id: number) => w.towns[id]!
@@ -65,7 +66,7 @@ export function land(w: World): void {
 /* The god */
 
 export function believe(w: World): void {
-  w.belief = Math.min(BELIEF.most, w.belief + BELIEF.refill)
+  w.belief = Math.min(BELIEF.most, w.belief + BELIEF.refill + w.tribes.reduce((sum, t) => sum + devotion(t), 0))
 }
 
 /** Does what the god asked, if there is belief enough and something there to do it to. */
@@ -83,10 +84,12 @@ export function intervene(w: World, act: Intervention): void {
   }
   const count = (towns: Town[]) => towns.reduce((sum, t) => sum + t.pop, 0)
   const towns = livingTowns(w)
-  const seenBy = count(towns.filter((t) => distance(t, act) <= BELIEF.sight)) / Math.max(1, count(towns))
+  // The defiant look the other way.
+  const seenBy = count(towns.filter((t) => distance(t, act) <= BELIEF.sight && !tribeOf(w, t).defiant)) / Math.max(1, count(towns))
   const worth = event.type === 'rain' && wasDry ? BELIEF.mercy : 1
   w.belief = Math.min(BELIEF.most, w.belief - cost + seenBy * BELIEF.seen * worth)
   w.outcomes.push({ act, event: event.id })
+  witness(w, event, act)
 }
 
 const nearest = <T extends { x: number; y: number }>(items: T[], to: { x: number; y: number }) => strongest(items, (t) => -distance(t, to))

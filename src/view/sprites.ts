@@ -4,6 +4,8 @@ const FAR = {
   hut: ['.rr.', 'rrrr', 'RRRR', 'wdwW'],
   hall: ['....f..', '....ff.', '....p..', '.rrrrr.', 'rrrrrrr', 'rrrrrrr', 'RRRRRRR', 'wwwwwww', 'wdwdwdw', 'wwwdwWW'],
   wonder: ['...g...', '...g...', '..ggg..', '..sss..', '..sdS..', '..ssS..', '.gggGG.', '.sssSS.', '.sdsdS.', '.sssSS.', 'gggggGG', 'ssssSSS', 'sdsdsdS', 'sssdSSS'],
+  temple: ['....g....', '...sss...', '..sssSS..', '.sssssSS.', '.s.s.s.S.', '.sdsdsdS.', '.sdsdsdS.', 'ssssssSSS'],
+  dolmen: ['.SSSSSSS.', 'SSSSSSSSS', '.SkSSSkS.', '.SSSdSSS.', '.SSdddSS.', '.SSdddSS.', 'SSSSSSSSS'],
   scaffold: ['p.p.p.p', 'ppppppp', 'p.p.p.p', 'p.sss.p', 'ppppppp', 'p.sSs.p', 'pssSSsp', 'psdsdSp'],
   ruin: ['s....', 'ss..s', 'sS.sS', 'sSdSS'],
   stub: ['.s..', 'sS.s', 'SSmS'],

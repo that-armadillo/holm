@@ -61,8 +61,46 @@ Jonas has tried steps 1 and 2 and likes both. He asked for names that are easier
 - A town's story now gives the year of a cause the first time it comes up there (`Reader` in `tell.ts`).
 - The page no longer scrolls sideways on a phone when zoomed in.
 
-## Next
-Stop after each, so that Jonas can try it.
-- **3b, myths:** each act becomes a story that drifts over the centuries. Each tribe tracks whether the god was kind or wrathful, and it changes their temples, behaviour and myths. The hook of the game.
-- **3c:** quake, raise and lower land, the stranger.
-- **3d:** share codes with a rules version, and the shelf of saved worlds.
+## Shipped: step 3b, the myths (2026-12-24)
+**The stories** (`src/data/myths.ts` for all the words, `src/sim/faith.ts` for the rules)
+- Every tribe that sees an act starts a story about it. It is told again after about 25, 95, 190 and 300 years, more wrong each time: bigger, then a named figure, then the wrong place, then a custom nobody can explain.
+- One story per tribe and kind of act. Later acts of the same kind feed it. Six kinds: rain, flood, fire, woods, justice (the other tribe was hit) and envy (the other tribe got the rain).
+- Each kind has two figures and each tribe gets a different one, so they never tell it the same way.
+- To change a story, edit its five lines. A new figure needs all five.
+
+**What people think of the god**
+- `favour` and `wrath` are ledgers, like grudge and pride. The difference makes a tribe worship, fear or defy.
+- Worship: calmer towns. Fear: less war. Defiance: more war, no belief from what they see, and no temple, until the god hits them again or a gentle ruler comes.
+- Temples add belief every year. They look different for love and for fear.
+- `heresy`: when both tribes have named figures for the same act, they can fall out over it, and that can lead to war.
+- An island nobody meddles with has exactly the history it had before. A test checks that it has no myths.
+
+**On the page:** a Myths tab with the current version beside what really happened, and the older versions under it. What each tribe thinks of you is next to the powers.
+
+**After Jonas tried it**
+- Scrolling on a phone hides the address bar, which fires `resize`. So `fit()` must not reset anything the reader has opened or scrolled to.
+- On a phone `#reading` is at least a screen tall, so changing tabs never moves the page. On a wide screen each tab remembers its own scroll position.
+
+## Working with Jonas
+- He tries everything on his phone, in portrait. Check that size first, touch and scrolling included.
+- Vercel builds a preview for every pull request and puts `main` live. Give him the preview link, and merge when he says so.
+
+## Next: step 3c, the other powers
+Jonas has tried 3a and 3b, likes both, and wants this in a new session. The plan has them as:
+
+| Power | Effect |
+|---|---|
+| Quake | Ruins towns, can change a river |
+| Raise / lower land | Makes land bridges, islands, barriers |
+| Send a stranger | Brings an idea, a disease or a new faith |
+
+What to know before starting:
+- **A power** is an entry in `powers.ts`, a branch in `intervene` (`rules.ts`), an event with words in `events.ts`, and something to see in `draw.ts`. The page makes the button by itself. A fourth and fifth button need room on a phone.
+- **Myths:** `witness` in `faith.ts` turns an act into a kind of myth, and only knows rain and lightning. Each new power needs a kind in `myths.ts` with two figures, and a `REGARD`.
+- **Land that changes is the hard part.** `island.tiles` never changes now. `Painter` makes the terrain once, `follow` keeps it, and the ground pictures are cached. Raising land, lowering land and moving a river need the island as it was in each year, or scrubbing back will show the wrong coast. `burnt` in `world.ts` shows one way: a list of changes with years.
+- `createIsland` works out rivers, coast and fertile soil once. After a change they have to be worked out again, along with each town's `river` and `capacity`.
+- A town can lose its land. Decide what happens to it, also when it is a capital, which is never abandoned now.
+- `distance` goes straight across water, so a land bridge or a channel means nothing to the tribes yet.
+- The stranger touches no land and is the easiest. If 3c is too much for one session, do the stranger and the quake first, and the land after.
+
+Then **3d:** share codes with a rules version, and the shelf of saved worlds.

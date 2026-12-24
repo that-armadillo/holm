@@ -1,3 +1,5 @@
+import { MYTHS } from './myths.ts'
+
 /**
  * Everything the chronicle can say, and how hard each event hits.
  *
@@ -42,6 +44,18 @@ export interface EventDef {
   /** Chapter title, if this event is big enough to name an age. */
   chapter?: string
   text: Record<string, string[]>
+}
+
+/** Each version of each myth, by its own key: "rain02" is the second version of the first figure. */
+const mythText = (): Record<string, string[]> => {
+  const text: Record<string, string[]> = {}
+  for (const [kind, figures] of Object.entries(MYTHS)) {
+    figures.forEach(({ told, again }, i) => {
+      told.forEach((words, version) => (text[`${kind}${i}${version + 1}`] = [words]))
+      text[`${kind}${i}again`] = [again]
+    })
+  }
+  return text
 }
 
 const defs = {
@@ -701,6 +715,57 @@ const defs = {
         'The people of {town} had given thanks for the rain. Now it came back, to the same fields, and did not stop. They gave thanks more quietly, and then not at all.',
       ],
       'again:plain': ['The rain came back to {town} before the ground had dried.'],
+    },
+  },
+  myth: {
+    ref: '{story}',
+    weight: 2,
+    text: mythText(),
+  },
+  temple: {
+    ref: 'the raising of the temple[ at {town}]',
+    weight: 3,
+    effects: { pride: 0.5 },
+    text: {
+      worship: [
+        'After {cause}, {tribe} raised a temple at {town}. They did not know what to call whoever it was for, so they left the space over the door blank, and swept it daily.',
+        '{tribe} built a temple at {town} because of {cause}. It had no roof. They wanted to be easy to find.',
+      ],
+      fear: [
+        'After {cause}, {tribe} built a temple at {town}, low and without windows. The prayers were short. Mostly they asked for nothing, and meant it.',
+        '{tribe} built a temple at {town} because of {cause}. It was made of the best stone they had, and nobody stayed in it longer than they had to.',
+      ],
+      worshipNamed: ['{tribe} built a temple at {town} to {figure}, in thanks for {cause}. The statue was not a good likeness, but then nobody could say of what.'],
+      fearNamed: ['{tribe} built a temple at {town} to {figure}, because of {cause}. They made the statue without eyes, to be on the safe side.'],
+      worshipAgain: ['{tribe} knocked windows into the temple at {town}. After {cause} there seemed less need to hide. The priests learned some cheerful songs, slowly.'],
+      fearAgain: ['After {cause}, {tribe} walled up the windows of the temple at {town}. The songs were kept, but they were sung more quietly, and nobody took the high part.'],
+    },
+  },
+  defiance: {
+    ref: 'the day {ruler} shouted at the sky',
+    weight: 3,
+    effects: { pride: 2 },
+    chapter: 'The Quarrel with the Sky',
+    text: {
+      temple: ['{ruler} had the temple at {town} pulled down for {cause}, climbed onto the rubble and shouted at the sky for most of an afternoon. Nothing happened. {tribe} walked taller after that.'],
+      bare: ['{ruler} was tired of looking up. Because of {cause}, {tribe} were forbidden to whisper, bow or carry charms, and {ruler} threw a spear at a cloud. It came down some way off. Everyone cheered.'],
+    },
+  },
+  humbled: {
+    ref: 'the humbling of {tribe}',
+    weight: 2,
+    effects: { pride: -2 },
+    text: {
+      any: ['{tribe} had been telling the sky what they thought of it. After {cause} they stopped. {ruler} was seen putting out a bowl of milk, and said that it was for the cat.'],
+    },
+  },
+  heresy: {
+    ref: 'the quarrel over {figure}',
+    weight: 3,
+    effects: { grudge: 3 },
+    chapter: 'The Quarrel over {figure}',
+    text: {
+      any: ['{tribe} and {foe} both remembered {cause}, and that was the trouble. In {town} it had been {figure}. In {foeTown} it had been {foeFigure}. Someone from {town} laughed at the wrong moment, and {foe} did not forgive it. Both of them were wrong.'],
     },
   },
 } satisfies Record<string, EventDef>
