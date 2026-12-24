@@ -784,6 +784,11 @@ h2:focus {
 }
 
 @media (max-width: 820px) {
+  /* Tall enough that changing what is read never moves the page. */
+  #reading {
+    min-height: 100dvh;
+  }
+
   main {
     grid-template-columns: minmax(0, 1fr);
   }

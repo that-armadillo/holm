@@ -216,9 +216,15 @@ let reading: 'lately' | 'myths' = 'lately'
 /** What the myths panel shows, so it is only rebuilt when a story changes. */
 let mythsShown = ''
 
+/** Beside the bottle both share one scrolling column, so each gets its own place back. */
+const scrolled = { lately: 0, myths: 0 }
+
 function read(which: typeof reading): void {
+  const column = find('#lately')
+  scrolled[reading] = column.scrollTop
   reading = which
   render()
+  column.scrollTop = scrolled[which]
 }
 find('#see-lately').addEventListener('click', () => read('lately'))
 find('#see-myths').addEventListener('click', () => read('myths'))
@@ -246,6 +252,7 @@ function showMyths(): void {
     find('#myths').replaceChildren(make('p', 'about', none))
     return
   }
+  const opened = new Set([...document.querySelectorAll<HTMLElement>('#myths details[open]')].map((d) => d.dataset.myth))
   // The one that changed last comes first.
   known.sort((a, b) => b.told.at(-1)!.event.year - a.told.at(-1)!.event.year)
   find('#myths').replaceChildren(
@@ -261,7 +268,9 @@ function showMyths(): void {
       really.append(make('b', '', `What happened in ${truth.event.year}`), ...coloured(truth.text))
       card.append(make('h3', '', capital(title)), who, words, really)
       if (told.length > 1) {
-        const older = make('details')
+        const older = make('details') as HTMLDetailsElement
+        older.dataset.myth = `${tribe} ${figure}`
+        older.open = opened.has(older.dataset.myth)
         const list = make('ol')
         list.append(...told.slice(0, -1).map(entry))
         older.append(make('summary', '', 'How they told it before'), list)
@@ -462,7 +471,8 @@ function frame(time: number): void {
  * shrinks it to size, so art pixels look even at any scale.
  */
 function fit(): void {
-  unfold(false)
+  // Scrolling on a phone hides the address bar, which counts as a resize. What is open stays open.
+  unfold(find('#word').classList.contains('whole'))
   const beside = innerWidth > 820
   const wide = beside ? find('#stage').clientWidth : document.documentElement.clientWidth - 6
   // Everything above and below the bottle stays on screen with it.
