@@ -1,13 +1,14 @@
 import { NAME_STYLES } from '../data/names.ts'
 import { POWERS, type Power } from '../data/powers.ts'
 import { HEIGHT, tileAt, WIDTH } from '../sim/island.ts'
-import { YEARS } from '../sim/simulate.ts'
+import { RULES, YEARS } from '../sim/simulate.ts'
 import type { Intervention } from '../sim/world.ts'
-import { readActs, writeActs } from './acts.ts'
+import { readActs, readCode, writeActs, writeCode } from './acts.ts'
 import { ART_H, ART_W, inside } from './bottle.ts'
 import { clamp, MAX_ZOOM, project, unproject, WHOLE, zoomAt, type Camera } from './camera.ts'
 import { Painter, CLOSE_FROM } from './draw.ts'
 import { createHistory, peoplesOf, type Line, type Place, type Snapshot } from './history.ts'
+import { leadsTo, loadShelf, shelve, storeShelf } from './shelf.ts'
 import { ROOFS } from './sprites.ts'
 import { centre, tileOf } from './terrain.ts'
 
@@ -28,10 +29,10 @@ function make(tag: string, className = '', text = ''): HTMLElement {
   return element
 }
 
-const address = new URLSearchParams(location.search)
-const seed = address.get('seed')?.trim() || 'holm'
+const asked = readCode(location.search)
+const seed = asked?.seed ?? 'holm'
 /** In the order they were done, which need not be the order of their years. */
-let acts = readActs(address.get('acts'))
+let acts = asked?.acts ?? readActs(new URLSearchParams(location.search).get('acts'))
 let history = createHistory(seed, acts)
 const painter = new Painter(history)
 const screen = find<HTMLCanvasElement>('canvas')
@@ -78,7 +79,15 @@ function entry({ event, text }: Line): HTMLElement {
   return item
 }
 
+const warning = find('#warning')
+if (asked && asked.rules !== RULES) {
+  const [age, advice] = asked.rules < RULES ? ['an older', ''] : ['a newer', ' Reloading the page may help.']
+  warning.textContent = `This world comes from ${age} version of Holm. The same things are done to it, but its history may go another way here.${advice}`
+  warning.hidden = false
+}
+
 find<HTMLInputElement>('#seed').value = seed
+find<HTMLInputElement>('#rules').value = String(RULES)
 document.title = `Holm, grown from ${seed}`
 scrub.max = String(YEARS)
 
@@ -175,9 +184,10 @@ function rewrite(next: Intervention[]): void {
   const lost = history.world.outcomes.find((o) => o.event === null && had.has(o.act))
   if (lost) say(`Your ${lost.act.power} in ${lost.act.year} no longer happens: ${lost.refused === 'belief' ? 'too little belief by then' : 'nothing is there now'}.`)
 
-  const query = new URLSearchParams({ seed, ...(acts.length > 0 && { acts: writeActs(acts) }) })
-  window.history.replaceState(null, '', `?${query}`)
+  window.history.replaceState(null, '', `?${onScreen()}`)
   showHistory()
+  note('')
+  showWorlds()
   const same = open && history.places.find((p) => p.x === open!.x && p.y === open!.y)
   open = null
   if (same) fillStory(same)
@@ -213,12 +223,12 @@ find('#undo').addEventListener('click', () => {
 
 const VIEW_OF_GOD = { worship: 'worship you', fear: 'fear you', defiance: 'defy you' }
 
-let reading: 'lately' | 'myths' = 'lately'
+let reading: 'lately' | 'myths' | 'worlds' = 'lately'
 /** What the myths panel shows, so it is only rebuilt when a story changes. */
 let mythsShown = ''
 
-/** Beside the bottle both share one scrolling column, so each gets its own place back. */
-const scrolled = { lately: 0, myths: 0 }
+/** Beside the bottle they share one scrolling column, so each gets its own place back. */
+const scrolled = { lately: 0, myths: 0, worlds: 0 }
 
 function read(which: typeof reading): void {
   const column = find('#lately')
@@ -229,6 +239,7 @@ function read(which: typeof reading): void {
 }
 find('#see-lately').addEventListener('click', () => read('lately'))
 find('#see-myths').addEventListener('click', () => read('myths'))
+find('#see-worlds').addEventListener('click', () => read('worlds'))
 
 function showMyths(): void {
   const known = history.myths.flatMap((myth) => {
@@ -236,10 +247,10 @@ function showMyths(): void {
     return told.length > 0 ? [{ ...myth, told }] : []
   })
   find('#see-myths').textContent = known.length > 0 ? `Myths ${known.length}` : 'Myths'
-  find('#news').hidden = reading !== 'lately'
-  find('#myths').hidden = reading !== 'myths'
-  find('#see-lately').setAttribute('aria-pressed', String(reading === 'lately'))
-  find('#see-myths').setAttribute('aria-pressed', String(reading === 'myths'))
+  for (const [which, panel] of [['lately', '#news'], ['myths', '#myths'], ['worlds', '#worlds']] as const) {
+    find(panel).hidden = reading !== which
+    find(`#see-${which}`).setAttribute('aria-pressed', String(reading === which))
+  }
 
   const seen = known.map(({ tribe, truth, told }) => [tribe, truth.event.id, told.at(-1)!.event.id].join('.')).join(' ')
   const key = `${writeActs(acts)} ${seen}`
@@ -281,6 +292,149 @@ function showMyths(): void {
     }),
   )
 }
+
+/* Sharing and saving */
+
+/** What is on screen was grown by the rules of this page, whichever rules it came from. */
+const onScreen = () => writeCode({ seed, rules: RULES, acts })
+const isOpen = (code: string) => {
+  const [saved, here] = [readCode(code)!, readCode(onScreen())!]
+  return leadsTo(saved, here) && leadsTo(here, saved)
+}
+
+const save = find<HTMLButtonElement>('#save')
+const link = find<HTMLInputElement>('#link')
+/** The world just taken off the shelf, and where it stood, until something else happens to the shelf. */
+let removed: { code: string; at: number } | null = null
+/** The saved world that was picked while the open one is not saved. */
+let wanted: string | null = null
+
+function note(text: string): void {
+  find('#note').textContent = text
+  link.hidden = true
+}
+
+const plainButton = (text: string, onClick: () => void): HTMLButtonElement => {
+  const button = make('button', '', text) as HTMLButtonElement
+  button.type = 'button'
+  button.addEventListener('click', onClick)
+  return button
+}
+
+/** Shows the shelf as it now is, which another tab may have changed. */
+function showWorlds(): void {
+  const shelf = loadShelf()
+  save.disabled = shelf.includes(onScreen())
+  save.textContent = save.disabled ? 'Saved' : 'Save'
+  const rows = shelf.map(savedWorld)
+  if (removed) rows.splice(removed.at, 0, removedWorld(removed.code))
+  find('#worlds ul').replaceChildren(...rows)
+  find('#none').hidden = rows.length > 0
+}
+
+function savedWorld(code: string, at: number): HTMLElement {
+  const world = readCode(code)!
+  const last = world.acts.at(-1)
+  const row = make('li')
+  const go = make('a', '', world.seed) as HTMLAnchorElement
+  go.href = `?${code}`
+  if (isOpen(code)) go.setAttribute('aria-current', 'true')
+  const latest = last && `${last.power} in ${last.year}`
+  const facts = [
+    isOpen(code) && 'open now',
+    !latest ? 'left alone' : world.acts.length === 1 ? latest : `${world.acts.length} acts, the last was ${latest}`,
+    world.rules !== RULES && `from ${world.rules < RULES ? 'an older' : 'a newer'} version`,
+  ]
+  go.append(make('small', '', capital(facts.filter(Boolean).join(', '))))
+  go.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return
+    if (isOpen(code)) {
+      e.preventDefault()
+      note('That is the world you have open.')
+    } else if (acts.length > 0 && !loadShelf().some(isOpen)) {
+      // Opening another world would leave this one behind.
+      e.preventDefault()
+      wanted = wanted === code ? null : code
+      note('')
+      showWorlds()
+      find<HTMLElement>(wanted ? '#worlds .ask button' : `#worlds li:nth-child(${at + 1}) a`).focus()
+    }
+  })
+  const remove = plainButton('Remove', () => {
+    const now = loadShelf()
+    if (!storeShelf(now.filter((other) => other !== code))) return note('This browser does not let the shelf change.')
+    removed = { code, at: now.indexOf(code) }
+    wanted = null
+    note('')
+    showWorlds()
+    find<HTMLElement>('#worlds .removed button').focus()
+  })
+  remove.setAttribute('aria-label', `Remove ${world.seed}`)
+  row.append(go, remove)
+
+  if (wanted === code) {
+    const ask = make('div', 'ask')
+    const open = () => location.assign(`?${code}`)
+    ask.append(
+      make('p', '', 'The world you have open is not saved.'),
+      plainButton('Save it first', () => {
+        if (saveWorld(code)) open()
+      }),
+      plainButton('Open anyway', open),
+    )
+    row.append(ask)
+  }
+  return row
+}
+
+function removedWorld(code: string): HTMLElement {
+  const row = make('li', 'removed')
+  row.append(
+    make('p', '', `${readCode(code)!.seed} is removed.`),
+    plainButton('Put back', () => {
+      const { at } = removed!
+      const shelf = loadShelf().filter((other) => other !== code)
+      if (!storeShelf(shelf.toSpliced(at, 0, code))) return note('This browser does not let the shelf change.')
+      removed = null
+      showWorlds()
+      find<HTMLElement>(`#worlds li:nth-child(${at + 1}) button`).focus()
+    }),
+  )
+  return row
+}
+
+/** `keep` is a saved world that must not make way for this one. */
+function saveWorld(keep?: string): boolean {
+  const kept = storeShelf(shelve(loadShelf(), onScreen(), keep))
+  if (kept) removed = wanted = null
+  note(kept ? '' : 'This browser would not save it. Share it instead, and keep the link.')
+  showWorlds()
+  return kept
+}
+save.addEventListener('click', () => saveWorld())
+
+find('#send').addEventListener('click', async () => {
+  const url = `${location.origin}${location.pathname}?${onScreen()}`
+  if (matchMedia('(pointer: coarse)').matches && 'share' in navigator) {
+    try {
+      return await navigator.share({ title: document.title, url })
+    } catch (error) {
+      if ((error as Error).name === 'AbortError') return
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url)
+    note('The link is copied.')
+  } catch {
+    note('Copy this link:')
+    link.hidden = false
+    link.value = url
+    link.select()
+  }
+})
+
+// Another tab can change the shelf, and so can the page that Back returns from.
+for (const when of ['storage', 'pageshow']) addEventListener(when, showWorlds)
 
 /* The story of one place */
 
@@ -477,7 +631,7 @@ function fit(): void {
   const beside = innerWidth > 820
   const wide = beside ? find('#stage').clientWidth : document.documentElement.clientWidth - 6
   // Everything above and below the bottle stays on screen with it.
-  const rest = find('header').offsetHeight + find('#god').offsetHeight + find('#time').offsetHeight + 50
+  const rest = find('header').offsetHeight + warning.offsetHeight + find('#god').offsetHeight + find('#time').offsetHeight + 50
   const tall = beside ? Math.max(ART_H, innerHeight - rest) : Infinity
   const scale = Math.min(wide / ART_W, tall / ART_H)
   const whole = Math.ceil(scale * devicePixelRatio)
@@ -590,7 +744,7 @@ function surprise(): string {
 }
 
 find('#surprise').addEventListener('click', () => {
-  location.search = String(new URLSearchParams({ seed: surprise() }))
+  location.search = writeCode({ seed: surprise(), rules: RULES, acts: [] })
 })
 scrub.addEventListener('input', () => {
   year = Number(scrub.value)
@@ -631,6 +785,7 @@ addEventListener('keydown', (e) => {
 addEventListener('resize', fit)
 
 showHistory()
+showWorlds()
 render()
 fit()
 document.fonts.ready.then(fit)

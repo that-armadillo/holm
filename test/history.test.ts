@@ -1,10 +1,11 @@
+import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { consequences, tell } from '../src/chronicle/tell.ts'
 import { MYTHS } from '../src/data/myths.ts'
 import { NAME_STYLES } from '../src/data/names.ts'
 import { sameLand, tileAt, type Island } from '../src/sim/island.ts'
-import { aimAt, simulate } from '../src/sim/simulate.ts'
+import { aimAt, RULES, simulate } from '../src/sim/simulate.ts'
 import type { Intervention, World } from '../src/sim/world.ts'
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => `seed ${i}`)
@@ -76,6 +77,37 @@ describe('the simulation', () => {
         for (const cause of e.causes) expect(cause).toBeLessThan(e.id)
       }
     }
+  })
+})
+
+describe('the rules version', () => {
+  /** What came out of each version. Add a line for a new one, and leave the old lines alone. */
+  const FINGERPRINTS: Record<number, string> = {
+    1: '32ca4151e751126b',
+  }
+
+  it('is raised whenever histories change', () => {
+    const powers = ['tide', 'rain', 'quake', 'stranger', 'lightning'] as const
+    const acts = Array.from({ length: 24 }, (_, i) => ({ power: powers[i % 5]!, year: 10 + i * 20, x: 14 + ((i * 7) % 26), y: 8 + ((i * 5) % 14) }))
+    const done = new Set<string>()
+    const hash = createHash('sha256')
+    for (const seed of SEEDS.slice(0, 20)) {
+      for (const w of [simulate(seed), simulate(seed, acts)]) {
+        for (const { act, event } of w.outcomes) if (event !== null) done.add(act.power)
+        hash.update(JSON.stringify([w.events, w.outcomes, w.belief, w.towns.map((t) => [t.name, t.x, t.y, t.pop])]))
+      }
+    }
+    expect(done.size, 'every power is covered').toBe(powers.length)
+    expect(
+      hash.digest('hex').slice(0, 16),
+      `Histories are no longer what they were under rules ${RULES}. If that is on purpose, raise RULES in src/sim/simulate.ts and add its fingerprint here, so that people opening an older world are warned.`,
+    ).toBe(FINGERPRINTS[RULES])
+  })
+
+  it('stands for the same history in every browser', () => {
+    // These may be rounded differently from one browser to the next.
+    const loose = /Math\.(hypot|pow|exp|expm1|log\w*|a?(sin|cos|tan)h?|atan2|cbrt)\b|[\w)\]] \*\* /
+    for (const file of readdirSync('src/sim')) expect(readFileSync(`src/sim/${file}`, 'utf8').replace(/\/\*[^]*?\*\/|\/\/.*/g, ''), file).not.toMatch(loose)
   })
 })
 

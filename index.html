@@ -17,10 +17,12 @@
           <form>
             <label for="seed">Seed</label>
             <input id="seed" name="seed" maxlength="40" required autocomplete="off" spellcheck="false" />
+            <input id="rules" type="hidden" name="rules" />
             <button>Grow island</button>
             <button id="surprise" type="button">Surprise me</button>
           </form>
         </header>
+        <p id="warning" hidden></p>
         <div id="bottle">
           <canvas></canvas>
           <div id="places"></div>
@@ -63,12 +65,25 @@
           <div class="tabs" role="group" aria-label="What to read">
             <button id="see-lately" type="button">Lately</button>
             <button id="see-myths" type="button">Myths</button>
+            <button id="see-worlds" type="button">Worlds</button>
           </div>
           <div id="news">
             <p class="about">Pick a town or a ruin to read its story. Zoom in to watch the people.</p>
             <ol></ol>
           </div>
           <div id="myths" hidden></div>
+          <div id="worlds" hidden>
+            <p class="about">Send this world to a friend, with everything done to it. Or save it, to come back to in this browser.</p>
+            <div id="keep">
+              <button id="send" type="button">Share</button>
+              <button id="save" type="button">Save</button>
+            </div>
+            <p id="note" class="about" role="status"></p>
+            <input id="link" type="text" readonly hidden aria-label="Link to this world" />
+            <h3>Saved worlds</h3>
+            <p id="none" class="about">None yet.</p>
+            <ul></ul>
+          </div>
         </div>
         <div id="story" hidden>
           <div class="head">

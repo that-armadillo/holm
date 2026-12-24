@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest'
-import { simulate, YEARS } from '../src/sim/simulate.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { RULES, simulate, YEARS } from '../src/sim/simulate.ts'
 import { ART_W, inSea } from '../src/view/bottle.ts'
-import { readActs, writeActs } from '../src/view/acts.ts'
+import { readActs, readCode, writeActs, writeCode, type Recipe } from '../src/view/acts.ts'
 import { clamp, MAX_ZOOM, project, unproject, WHOLE, zoomAt } from '../src/view/camera.ts'
 import { createHistory } from '../src/view/history.ts'
 import { People } from '../src/view/people.ts'
+import { leadsTo, loadShelf, shelve, storeShelf } from '../src/view/shelf.ts'
 import { centre, createTerrain, heights, isLand } from '../src/view/terrain.ts'
 
 const SEEDS = Array.from({ length: 25 }, (_, i) => `seed ${i}`)
@@ -84,6 +85,100 @@ describe('acts in the address', () => {
     expect(readActs(writeActs([...acts]))).toEqual(acts)
     expect(readActs('rain.9999.1.1_toString.5.1.1_rain.5.1_rain.5.-1.2_rain.5.60.2_')).toEqual([])
     expect(readActs(null)).toEqual([])
+  })
+})
+
+describe('a share code', () => {
+  const acts = readActs('rain.38.12.8_tide.90.8.18')
+
+  it('brings the same world to someone else', () => {
+    for (const seed of ['one', 'varnby skarrow', 'a&b=c+d #1?', 'Åse 島 %20']) {
+      const world = { seed, rules: RULES, acts }
+      const opened = readCode(new URL(`https://holm.example/?${writeCode(world)}`).search)
+      expect(opened).toEqual(world)
+      expect(createHistory(opened!.seed, opened!.acts).lines).toEqual(createHistory(seed, acts).lines)
+    }
+    expect(writeCode({ seed: 'one', rules: 1, acts: [] })).toBe('seed=one&rules=1')
+  })
+
+  it('keeps the version it was made with', () => {
+    expect(readCode('seed=one&rules=7')!.rules).toBe(7)
+  })
+
+  it('counts links from before there were versions as version 1', () => {
+    expect(readCode('?seed=one&acts=rain.38.12.8_tide.90.8.18')).toEqual({ seed: 'one', rules: 1, acts })
+    for (const rules of ['', '0', '-3', '1.5', 'new', '99999999999']) expect(readCode(`seed=one&rules=${rules}`)!.rules, rules).toBe(1)
+  })
+
+  it('needs a seed', () => {
+    for (const code of ['', '?', 'seed=', 'seed=+', 'rules=1&acts=rain.38.12.8']) expect(readCode(code), code).toBeNull()
+  })
+})
+
+describe('the shelf', () => {
+  const code = (seed: string, acts = '', rules = RULES) => writeCode({ seed, rules, acts: readActs(acts) })
+  const [one, more] = ['rain.38.12.8', 'rain.38.12.8_tide.90.8.18']
+
+  /** As a browser keeps it. */
+  function storage(kept: string | null, full = false) {
+    vi.stubGlobal('localStorage', {
+      getItem: () => kept,
+      setItem: (_: string, value: string) => {
+        if (full) throw new DOMException('Full', 'QuotaExceededError')
+        kept = value
+      },
+    })
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('comes back as it was left', () => {
+    storage(null)
+    expect(loadShelf()).toEqual([])
+    expect(storeShelf([code('one', more), code('two')])).toBe(true)
+    expect(loadShelf()).toEqual([code('one', more), code('two')])
+  })
+
+  it('is empty when the browser has no storage, or refuses it', () => {
+    vi.stubGlobal('localStorage', undefined)
+    expect([loadShelf(), storeShelf([code('one')])]).toEqual([[], false])
+    vi.stubGlobal('localStorage', { getItem: () => { throw new DOMException('No', 'SecurityError') } })
+    expect(loadShelf()).toEqual([])
+  })
+
+  it('says so when it is full, and keeps what it had', () => {
+    storage(JSON.stringify([code('one')]), true)
+    expect(storeShelf([code('two'), code('one')])).toBe(false)
+    expect(loadShelf()).toEqual([code('one')])
+  })
+
+  it('leaves out what makes no sense', () => {
+    for (const broken of ['', '{', 'null', '7', '"seed=one"', '{"0":"seed=one"}']) {
+      storage(broken)
+      expect(loadShelf(), broken).toEqual([])
+    }
+    storage(JSON.stringify([null, 3, 'nonsense', { seed: 'one' }, code('one'), code('one'), 'rules=1']))
+    expect(loadShelf()).toEqual([code('one')])
+  })
+
+  it('has a world once, as it was last saved', () => {
+    const shelf = [code('two'), code('one', one)]
+    expect(shelve(shelf, code('one', more))).toEqual([code('one', more), code('two')])
+    expect(shelve(shelf, code('one', one))).toEqual([code('one', one), code('two')])
+    expect(shelve([code('one', one, 9)], code('one', one))).toEqual([code('one', one)])
+    // Undo does not lead from these to the saved ones.
+    expect(shelve([code('one', more)], code('one', one))).toEqual([code('one', one), code('one', more)])
+    expect(shelve([code('one', one)], code('one', 'rain.38.12.80'))).toHaveLength(2)
+    expect(shelve([code('one', one)], code('one', 'rain.38.12.9'))).toHaveLength(2)
+    // About to be opened, so it has to stay.
+    expect(shelve(shelf, code('one', more), code('one', one))).toEqual([code('one', more), code('two'), code('one', one)])
+  })
+
+  it('knows which world grew out of which', () => {
+    const world = (acts: string): Recipe => ({ seed: 'one', rules: 1, acts: readActs(acts) })
+    expect(leadsTo(world(''), world(one))).toBe(true)
+    expect(leadsTo(world(one), world(''))).toBe(false)
+    expect(leadsTo(world('rain.38.12.1'), world('rain.38.12.10'))).toBe(false)
+    expect(leadsTo({ ...world(''), seed: 'two' }, world(one))).toBe(false)
   })
 })
 
