@@ -33,9 +33,15 @@ export function tileAt(island: Island, x: number, y: number): Tile | undefined {
   return island.tiles[y * WIDTH + x]
 }
 
+/**
+ * Not `Math.hypot`: browsers round its last digit differently, and that is
+ * enough for a phone and a laptop to grow different histories from one link.
+ */
+const length = (x: number, y: number): number => Math.sqrt(x * x + y * y)
+
 /** Map rows are about twice as tall as columns are wide, in a terminal and here. */
 export function distance(a: { x: number; y: number }, b: { x: number; y: number }): number {
-  return Math.hypot(a.x - b.x, (a.y - b.y) * 1.6)
+  return length(a.x - b.x, (a.y - b.y) * 1.6)
 }
 
 export function around(island: Island, x: number, y: number, radius: number): Tile[] {
@@ -55,7 +61,7 @@ export function createIsland(rng: Rng): Island {
     for (let x = 0; x < WIDTH; x++) {
       const nx = (x + 0.5) / WIDTH - 0.5
       const ny = (y + 0.5) / HEIGHT - 0.5
-      const falloff = 1 - Math.hypot(nx, ny) * 2.1
+      const falloff = 1 - length(nx, ny) * 2.1
       const height = falloff * 0.75 + (noise(rng, 'height', x / 9, y / 6) - 0.5) * 0.9 + 0.08
       tiles.push({ x, y, height, land: height > 0.12, river: false, flowsTo: null, forest: false, coast: false, mass: 0, soil: 0, fertile: 0 })
     }

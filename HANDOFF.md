@@ -53,7 +53,7 @@ Jonas has tried steps 1 and 2 and likes both. He asked for names that are easier
 - Rain ends a drought for the towns in reach, or gives good years. Again within four years it floods them.
 - Belief starts at 50 and grows by 1 a year. Acts cost it, and earn some back depending on how many people saw. Rain in a drought earns double.
 - An act that cannot be paid for, or has nothing to hit, does nothing. `world.outcomes` says which. Later acts are kept when an earlier year is changed, and the page says if one no longer happens.
-- Acts are in the address (`&acts=rain.38.12.8`), so a reload keeps them. There is no rules version in it yet, that is step 3d.
+- Acts are in the address (`&acts=rain.38.12.8`), so a reload keeps them.
 - A gold dot marks what people trace back to the god. Undo takes back the latest act.
 - `npm run chronicle -- <seed> --smite <year> <town> --rain <year> <town>`, both as often as wanted.
 
@@ -124,9 +124,30 @@ Jonas has not tried this yet. The plan's "raise / lower land" is one power, so t
 
 **Known:** if one tide drowns a town and also cuts the island in two, only the drowning is told. `vitest` also runs the tests in `.claude/worktrees`, so its count is too high while a worktree is there.
 
+## Built: step 3d, sharing and the shelf (2026-12-24, branch `claude/step-3d-sharing-858aaa`)
+Jonas has not tried this yet.
+
+**The share code** (`readCode` and `writeCode` in `acts.ts`)
+- `seed=one&rules=1&acts=rain.38.12.8`. It is the address, the link that is shared, and what the shelf keeps, so there is one format.
+- `RULES` in `simulate.ts` is the rules version. **Raise it whenever histories change**: a new event, a changed number, a new name. New wording does not count.
+- "the rules version" in `history.test.ts` fails if that is forgotten. It keeps a fingerprint of 20 seeds, each with and without acts. Add a line for a new version, and leave the old lines alone. A change so rare that none of the 20 seeds meets it can slip through.
+- **A link without a version counts as version 1.** Those from steps 3b and 3c do open as they were (but see below). Links from step 3a with acts changed when the myths came, and nothing in them shows it, so they get no warning.
+- A world from another version opens under today's rules, with a warning above the bottle. Acting on it, saving it or sharing it gives it today's version, since that is what is on screen.
+
+**One history in every browser**
+- Safari and Chrome round `Math.hypot` differently. That gave 1 of 120 test histories another course on an iPhone than on a laptop. `length` in `island.ts` uses `Math.sqrt` instead, and all 120 now match in both engines.
+- This changed about 3% of histories (4 of 120) once, before versions began counting. A test keeps such functions out of `src/sim/`.
+
+**The shelf** (`shelf.ts` for the storage, "Sharing and saving" in `main.ts`)
+- The Worlds tab, next to Myths. Share opens the phone's own share sheet, or copies the link on a computer. If neither works, it shows the link.
+- Saving a world again replaces its earlier state if Undo leads back there. Otherwise both stay.
+- Remove leaves "Put back" in its place. Picking a world while the open one has unsaved acts asks first.
+- Storage that is missing, full or broken gives an empty shelf or a message, never a broken page.
+- **Safari can clear what a site has stored after about a week without a visit.** A shared link is the lasting copy.
+
 ## Working with Jonas
 - He tries everything on his phone, in portrait. Check that size first, touch and scrolling included.
 - Vercel builds a preview for every pull request and puts `main` live. Give him the preview link, and merge when he says so.
 
-## Next: step 3d
-Share codes with a rules version, and the shelf of saved worlds.
+## Next
+Step 3 is complete, and with it the plan for v1. Jonas still has to try the quake, the stranger, the tide, and sharing and saving on his phone. What comes after that is his choice; `PLAN.md` has "Later ideas".

@@ -5,6 +5,16 @@ import { createWorld, livingTowns, type Intervention, type World } from './world
 
 export const YEARS = 500
 
+/**
+ * Which rules histories are grown by. Shared and saved worlds carry it, so the
+ * page can warn when they come from other rules.
+ *
+ * Raise it by one whenever a seed or an act can lead to another history: a new
+ * event, a changed number, a new name. New wording does not count. A test
+ * fails if this is forgotten.
+ */
+export const RULES = 1
+
 /** Order matters: the god first, then nature, then what people make of it. */
 const EACH_YEAR = [
   rules.believe,

@@ -113,6 +113,14 @@ form input {
   font: inherit;
 }
 
+#warning {
+  max-width: 50rem;
+  margin: 0 auto 0.5rem;
+  padding-left: 0.8rem;
+  border-left: 2px solid var(--alarm);
+  line-height: 1.35;
+}
+
 main {
   /* From close by, town buttons reach past the edge of the page. */
   overflow-x: clip;
@@ -645,6 +653,90 @@ summary {
   padding: 0.4rem 0;
   color: var(--cork);
   cursor: pointer;
+}
+
+#keep {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+}
+
+#keep button {
+  min-width: 6rem;
+}
+
+#save:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Always there, so the shelf stays still when there is something to say. */
+#note {
+  min-height: 1.35em;
+  margin: 0.4rem 0;
+}
+
+#link {
+  width: 100%;
+  margin-bottom: 0.8rem;
+  padding: 0.4rem 0.6rem;
+  border: 2px solid var(--mist);
+  background: var(--wall-deep);
+  font: inherit;
+}
+
+#reading #worlds li {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 0.75rem;
+  min-height: 3.6rem;
+  margin: 0;
+  border-bottom: 2px solid var(--wall-deep);
+}
+
+#worlds a {
+  padding: 0.4rem 0;
+  color: var(--cork);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+#worlds a:is(:hover, [aria-current]) {
+  color: var(--foam);
+}
+
+#worlds small {
+  display: block;
+  font-size: 1rem;
+  line-height: 1.3;
+  color: var(--mist);
+}
+
+/* Quieter than the world it belongs to, but as easy to hit. */
+#worlds li button {
+  padding: 0.4rem 0.6rem;
+  border-color: var(--mist);
+}
+
+.removed p {
+  color: var(--mist);
+  overflow-wrap: anywhere;
+}
+
+.ask {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.2rem 0 0.8rem;
+}
+
+.ask p {
+  flex: 1 0 100%;
+}
+
+#worlds .ask button {
+  border-color: var(--cork);
 }
 
 h2:focus {
