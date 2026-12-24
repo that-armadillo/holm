@@ -33,7 +33,10 @@
           <p id="belief"><span>Belief</span> <meter min="0" max="100" aria-label="Belief"></meter> <b></b></p>
           <div id="powers" role="group" aria-label="Powers"></div>
           <button id="undo" type="button">Undo</button>
-          <p id="word" role="status"></p>
+          <div id="telling">
+            <p id="word" role="status"></p>
+            <button id="more" type="button" aria-controls="word" aria-expanded="false" hidden>More</button>
+          </div>
         </div>
         <div id="time">
           <p id="now"><strong id="year"></strong> <span id="age"></span> <span id="trouble"></span></p>

@@ -302,8 +302,12 @@ meter::-moz-meter-bar {
 }
 
 /* Always two lines tall, so nothing jumps when there is something to say. */
-#word {
+#telling {
+  position: relative;
   flex-basis: 100%;
+}
+
+#word {
   height: 2.7em;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -311,6 +315,41 @@ meter::-moz-meter-bar {
   overflow: hidden;
   line-height: 1.35;
   color: var(--mist);
+}
+
+#word.whole {
+  display: block;
+  height: auto;
+  min-height: 2.7em;
+}
+
+/* Sits at the end of the second line, over the words it hides. */
+#more {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 0 0 0.6rem;
+  border: 0;
+  background: var(--wall);
+  box-shadow: -1rem 0 0.8rem var(--wall);
+  color: var(--cork);
+  line-height: 1.17;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* A finger needs more room than the word takes. */
+#more::after {
+  content: '';
+  position: absolute;
+  inset: -0.5rem -0.6rem;
+}
+
+.whole + #more {
+  position: relative;
+  display: block;
+  margin-left: auto;
+  box-shadow: none;
 }
 
 #time {

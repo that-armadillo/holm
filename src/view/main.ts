@@ -126,7 +126,23 @@ function showHistory(): void {
 
 /* The god */
 
-const say = (text: string) => (find('#word').textContent = text)
+const more = find('#more')
+
+function say(text: string): void {
+  find('#word').replaceChildren(...coloured(text))
+  unfold(false)
+}
+
+/** Shows two lines, with a way to read the rest if there is more. */
+function unfold(whole: boolean): void {
+  const word = find('#word')
+  word.classList.toggle('whole', whole)
+  more.hidden = !whole && word.scrollHeight <= word.clientHeight + 1
+  more.textContent = whole ? 'Less' : 'More'
+  more.setAttribute('aria-expanded', String(whole))
+}
+
+more.addEventListener('click', () => unfold(!find('#word').classList.contains('whole')))
 
 const powers = (Object.keys(POWERS) as Power[]).map((power) => {
   const { name, cost } = POWERS[power]
@@ -372,6 +388,7 @@ function frame(time: number): void {
  * shrinks it to size, so art pixels look even at any scale.
  */
 function fit(): void {
+  unfold(false)
   const beside = innerWidth > 820
   const wide = beside ? find('#stage').clientWidth : document.documentElement.clientWidth - 6
   // Everything above and below the bottle stays on screen with it.
