@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { consequences, tell } from '../src/chronicle/tell.ts'
 import { MYTHS } from '../src/data/myths.ts'
 import { NAME_STYLES } from '../src/data/names.ts'
-import { sameLand, tileAt, type Island } from '../src/sim/island.ts'
+import { HEIGHT, sameLand, tileAt, WIDTH, type Island } from '../src/sim/island.ts'
 import { aimAt, RULES, simulate } from '../src/sim/simulate.ts'
 import type { Intervention, World } from '../src/sim/world.ts'
 
@@ -80,10 +80,34 @@ describe('the simulation', () => {
   })
 })
 
+describe('the island', () => {
+  it('has sea all along the edge of the map, so no coast is cut off straight', () => {
+    for (const seed of SEEDS) {
+      const { tiles } = simulate(seed, [], 1).island
+      expect(tiles.filter((t) => t.land && (t.x === 0 || t.y === 0 || t.x === WIDTH - 1 || t.y === HEIGHT - 1)), seed).toEqual([])
+    }
+  })
+})
+
+describe('trade', () => {
+  it('is only ever between the two tribes, also after a town has risen', () => {
+    let risen = 0
+    // Too rare to count on the usual seeds.
+    for (let i = 0; i < 120; i++) {
+      simulate(`words ${i}`, [], undefined, (w) => {
+        if (w.events.at(-1)?.type === 'revolt') risen++
+        if (w.pact) expect(new Set(w.pact.towns.map((id) => w.towns[id]!.tribe)).size, `words ${i}, ${w.year}`).toBe(2)
+      })
+    }
+    expect(risen).toBeGreaterThan(0)
+  }, 30_000)
+})
+
 describe('the rules version', () => {
   /** What came out of each version. Add a line for a new one, and leave the old lines alone. */
   const FINGERPRINTS: Record<number, string> = {
     1: '32ca4151e751126b',
+    2: '8515ab6f2746a94c',
   }
 
   it('is raised whenever histories change', () => {
@@ -267,19 +291,19 @@ describe('the tide', () => {
   it('can cut the island in two, and join it again', () => {
     // A narrow island: two tides are enough.
     const cut: Intervention[] = []
-    for (let year = 61; !simulate('seed 1', cut, year).events.some((e) => e.key === 'cut'); year++) {
+    for (let year = 61; !simulate('seed 20', cut, year).events.some((e) => e.key === 'cut'); year++) {
       expect(year).toBeLessThan(65)
-      const { island } = simulate('seed 1', cut, year)
+      const { island } = simulate('seed 20', cut, year)
       const left = island.tiles.filter((t) => t.x === 10 && t.land)
       cut.push({ year: year + 1, power: 'tide', x: 10, y: left[Math.min(1, left.length - 1)]!.y })
     }
     const last = cut.at(-1)!
-    const apart = simulate('seed 1', cut, last.year)
+    const apart = simulate('seed 20', cut, last.year)
     const { town, vars } = apart.events.find((e) => e.key === 'cut')!
     const [here, there] = [apart.towns[town!]!, apart.towns.find((t) => t.name === vars.to)!]
     expect(sameLand(apart.island, here, there)).toBe(false)
 
-    const mended = simulate('seed 1', [...cut, { ...last, year: 150 }], 150)
+    const mended = simulate('seed 20', [...cut, { ...last, year: 150 }], 150)
     expect(mended.events.find((e) => e.type === 'ebb')!.key).toBe('bridge')
   })
 })

@@ -4,6 +4,7 @@ import { ART_H, ART_W, inSea, paintGlass, paintStand, TILE_H, TILE_W } from './b
 import type { Camera } from './camera.ts'
 import { distance, type Island } from '../sim/island.ts'
 import type { History, Snapshot, TownView } from './history.ts'
+import { clouds, gulls, roadsIn, skiff, smoke } from './life.ts'
 import { People, type Spot, type Surroundings, type Thing } from './people.ts'
 import { DRY_LEAVES, FINE, FREE_ROOF, LEAVES, ROOFS, stamp } from './sprites.ts'
 import { centre, createTerrain, tileOf, type Terrain } from './terrain.ts'
@@ -95,13 +96,23 @@ export class Painter {
     return this.history.world.outcomes.filter(({ act, event }) => event !== null && act.year === year)
   }
 
-  /** Draws the ground ahead of time, so that the first zoom and a changing coast do not stutter. */
+  private preparing: ReturnType<typeof setTimeout> | undefined
+
+  /**
+   * Draws the ground ahead of time, so that the first zoom and a changing coast do not stutter.
+   * One picture at a time, since the page stands still while one is drawn.
+   */
   prepare(): void {
-    for (const island of new Map(this.history.snapshots.map((s) => [s.island.shape, s.island])).values()) {
-      const terrain = this.terrainOf(island)
-      terrain.ground(false, 1)
-      terrain.ground(false, FINE)
+    clearTimeout(this.preparing)
+    const islands = [...new Map(this.history.snapshots.map((s) => [s.island.shape, s.island])).values()]
+    const todo = islands.flatMap((island) => [1, FINE].map((scale) => () => this.terrainOf(island).ground(false, scale)))
+    const next = () => {
+      const draw = todo.shift()
+      if (!draw) return
+      draw()
+      this.preparing = setTimeout(next, 30)
     }
+    this.preparing = setTimeout(next, 200)
   }
 
   private onLand(x: number, y: number): boolean {
@@ -150,8 +161,11 @@ export class Painter {
     const happened = (kinds: Partial<Record<EventType, number>>, town: TownView) =>
       this.history.world.events.some((e) => e.town === town.id && e.year <= now.year && now.year - e.year < (kinds[e.type] ?? 0))
 
+    this.roads(now)
+
     const things: Thing[] = []
     const around: Surroundings[] = []
+    const hearths: Thing[] = []
     for (const town of now.towns) {
       if (town.goneSince !== null) {
         things.push(...this.ruins(town))
@@ -161,8 +175,11 @@ export class Painter {
       if (happened(DROWNS, town)) this.water(town, tick)
       if (town.walls) this.wall(town, 'back')
       const burning = happened(BURNS, town)
-      const buildings = this.buildings(town, now, burning ? tick : null, happened(MOURNS, town))
+      const mourning = happened(MOURNS, town)
+      const buildings = this.buildings(town, now, burning ? tick : null, mourning)
       things.push(...buildings)
+      if (!burning) things.push(...skiff(town, terrain, seconds))
+      if (!burning && !mourning) hearths.push(...buildings)
       const those = (...pictures: Thing['picture'][]) => buildings.filter((b) => pictures.includes(b.picture))
       around.push({
         town,
@@ -194,10 +211,26 @@ export class Painter {
     // Things further down the picture stand in front.
     for (const { picture, x, y, colours, flip } of things.sort((a, b) => a.y - b.y)) stamp(c, picture, x, y, colours, flip, scale)
     for (const town of now.towns) if (town.walls && town.goneSince === null) this.wall(town, 'front')
+    smoke(c, hearths, seconds, scale)
+    if (!now.drought) clouds(c, seconds, scale)
+    for (const { picture, x, y } of gulls(seconds)) stamp(c, picture, x, y, {}, false, scale)
     for (const { act, event } of this.skies(now.year)) {
       if (act.power === 'rain') this.rain(centre(act), seconds)
       // Where it struck, not where it was aimed.
       else if (act.power === 'lightning' && tick % 5 < 2) this.bolt(centre(this.struck(event!) ?? act))
+    }
+  }
+
+  /** Paths that people have worn between their towns, with planks where they cross a river. */
+  private roads(now: Snapshot): void {
+    const { c, scale, terrain } = this
+    for (const { spots, worn } of roadsIn(now, this.history.world.events, terrain)) {
+      spots.forEach(({ x, y }, i) => {
+        const wet = !terrain.dry(Math.round(x), Math.round(y))
+        if (!worn && !wet && i % 3 === 0) return
+        c.fillStyle = wet ? '#8a552d' : worn ? '#cdb277' : 'rgba(205, 178, 119, 0.65)'
+        c.fillRect(Math.round(x * scale), Math.round(y * scale), scale, scale === 1 ? 1 : 2)
+      })
     }
   }
 

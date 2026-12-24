@@ -15,6 +15,9 @@ const FAR = {
   fire2: ['..o.', 'o.oo', 'ooyo', 'oyyy'],
   charred: ['.d.', '.dS', '.d.'],
   grave: ['.k.', 'kkk', '.k.', '.k.'],
+  skiff: ['..k..', '..kk.', '..kkk', 'ppppp', '.ppp.'],
+  gull: ['k...k', '.k.k.', '..k..'],
+  gull2: ['.....', 'kkkkk', '..k..'],
   stranger: ['.l...', 'lhl.y', 'lllp.', 'lllp.', 'l.lp.'],
 }
 

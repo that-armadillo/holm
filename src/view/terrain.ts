@@ -69,8 +69,16 @@ export function heights(island: Island, seed: string): Float32Array {
     const t = tileAt(island, x, y)
     if (t) return t.land ? Math.max(0.17, t.height) : Math.min(0.07, t.height)
     const out = Math.max(-x, x - WIDTH + 1, (-y) * 1.6, (y - HEIGHT + 1) * 1.6)
-    return -0.12 - out * 0.05
+    // Goes on from the sea at the edge of the map, or that edge would show.
+    const edge = tileAt(island, Math.min(WIDTH - 1, Math.max(0, x)), Math.min(HEIGHT - 1, Math.max(0, y)))!
+    return Math.min(-0.12, edge.height) - out * 0.05
   }
+  // Worked out once for each tile that the picture reaches, not again for every pixel.
+  const [left, top] = [Math.floor(-(MAP_X + 2) / TILE_W), Math.floor(-(MAP_Y + 4) / TILE_H)]
+  const across = Math.ceil(ART_W / TILE_W) + 2
+  const down = Math.ceil(ART_H / TILE_H) + 2
+  const tiles = Array.from({ length: across * down }, (_, i) => tile(left + (i % across), top + Math.floor(i / across)))
+  const ground = (x: number, y: number) => tiles[(y - top) * across + x - left]!
   const smooth = (value: (x: number, y: number) => number, x: number, y: number) => {
     const x0 = Math.floor(x)
     const y0 = Math.floor(y)
@@ -81,7 +89,7 @@ export function heights(island: Island, seed: string): Float32Array {
   const out = new Float32Array(ART_W * ART_H)
   for (let y = 0; y < ART_H; y++) {
     for (let x = 0; x < ART_W; x++) {
-      const base = smooth(tile, (x - MAP_X - 2) / TILE_W, (y - MAP_Y - 4) / TILE_H)
+      const base = smooth(ground, (x - MAP_X - 2) / TILE_W, (y - MAP_Y - 4) / TILE_H)
       out[y * ART_W + x] = base + smooth(bump, x / 3.5, y / 3.5) * 0.08
     }
   }
@@ -90,7 +98,8 @@ export function heights(island: Island, seed: string): Float32Array {
 
 export const isLand = (height: number) => height > SHORE
 
-function riverPixels(island: Island, height: Float32Array): Set<number> {
+function riverPixels(island: Island, seed: string, height: Float32Array): Set<number> {
+  const rng = new Rng(seed)
   const upstream = new Map<string, number>()
   const rivers = island.tiles.filter((t) => t.river)
   for (const start of rivers) {
@@ -100,16 +109,21 @@ function riverPixels(island: Island, height: Float32Array): Set<number> {
       t = next
     }
   }
+  // No river runs through the middle of every tile it crosses.
+  const bedOf = (t: { x: number; y: number }) => {
+    const { x, y } = centre(t)
+    return { x: x + rng.int(-2, 2, 'bed x', t.x, t.y), y: y + rng.int(-2, 2, 'bed y', t.x, t.y) }
+  }
   const wet = new Set<number>()
   for (const t of rivers) {
     if (!t.flowsTo) continue
-    const a = centre(t)
-    const b = centre(t.flowsTo)
+    const a = bedOf(t)
+    const b = bedOf(t.flowsTo)
     const wide = (upstream.get(`${t.x},${t.y}`) ?? 0) > 3
-    for (let i = 0; i <= 8; i++) {
-      const bend = Math.round(Math.sin((i / 8) * Math.PI) * ((t.x * 7 + t.y * 3) % 2 ? 1 : -1))
-      const x = Math.round(a.x + ((b.x - a.x) * i) / 8) + (a.x === b.x ? bend : 0)
-      const y = Math.round(a.y + ((b.y - a.y) * i) / 8) + (a.y === b.y ? bend : 0)
+    const steps = 12
+    for (let i = 0; i <= steps; i++) {
+      const x = Math.round(a.x + ((b.x - a.x) * i) / steps)
+      const y = Math.round(a.y + ((b.y - a.y) * i) / steps)
       for (const [dx, dy] of wide ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0], [1, 0]]) {
         const p = (y + dy!) * ART_W + x + dx!
         if (isLand(height[p]!)) wet.add(p)
@@ -208,7 +222,7 @@ function paint(height: Float32Array, rivers: Set<number>, land: Band[], scale: n
 
 export function createTerrain(island: Island, seed: string): Terrain {
   const height = heights(island, seed)
-  const rivers = riverPixels(island, height)
+  const rivers = riverPixels(island, seed, height)
   const grounds = new Map<string, HTMLCanvasElement>()
   const land = (x: number, y: number) => isLand(height[y * ART_W + x] ?? -1)
   const dry = (x: number, y: number) => land(x, y) && !rivers.has(y * ART_W + x)
