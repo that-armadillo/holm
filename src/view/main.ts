@@ -20,7 +20,7 @@ import { centre, tileOf } from './terrain.ts'
 import { draw, plain, weaveYears, woven, wovenUpTo, YEARS_TALL, type YearCloth } from './weave.ts'
 
 /** How many headlines go by under the powers. */
-const PASSING = 2
+const PASSING = 1
 /** For how many years the map names a town after something happened there. */
 const NEWS = 3
 /** How old a headline can be, in years. */
@@ -182,7 +182,7 @@ function weave(): void {
 
 /** Nothing on the timeline tells what is still to come, not even how long a war will last. */
 function showYears(): void {
-  draw(cloth, wovenUpTo(years, reached), Math.ceil((cloth.clientHeight / YEARS_TALL) * devicePixelRatio))
+  draw(cloth, wovenUpTo(years, reached), Math.ceil((cloth.clientHeight / YEARS_TALL) * devicePixelRatio), '#41445a')
 }
 
 /* The god */
@@ -1143,7 +1143,7 @@ function frame(time: number): void {
  */
 function fit(): void {
   const beside = innerWidth > 820
-  const wide = beside ? find('#stage').clientWidth : document.documentElement.clientWidth - 6
+  const wide = find('#stage').clientWidth
   // Everything above and below the bottle stays on screen with it.
   const rest = find('header').offsetHeight + warning.offsetHeight + find('#god').offsetHeight + find('#time').offsetHeight + 50
   const tall = beside ? Math.max(ART_H, innerHeight - rest) : Infinity

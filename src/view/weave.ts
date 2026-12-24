@@ -156,8 +156,8 @@ function shadesOf(dye: string): string[] {
   return found
 }
 
-/** Draws cloth on a canvas, `size` pixels for each stitch. */
-export function draw(canvas: HTMLCanvasElement, cloth: Cloth, size: number): void {
+/** Draws cloth on a canvas, `size` pixels for each stitch. `thread` is the colour of what is still bare. */
+export function draw(canvas: HTMLCanvasElement, cloth: Cloth, size: number, thread = '#b5a996'): void {
   const width = cloth[0]!.length * size
   const height = cloth.length * size
   // Setting the size also wipes the canvas.
@@ -169,7 +169,7 @@ export function draw(canvas: HTMLCanvasElement, cloth: Cloth, size: number): voi
     row.forEach((dye, x) => {
       if (dye === BARE) {
         if (y % 2) return
-        c.fillStyle = '#b5a996'
+        c.fillStyle = thread
         c.fillRect(x * size, y * size, size, Math.max(1, Math.round(size / 3)))
         return
       }

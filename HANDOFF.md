@@ -235,13 +235,13 @@ From what Jonas said after 80 years on his phone. He has not tried this yet. The
 - So `YEARS` should only go up together with something new for the later centuries. Raising it does not change the first 500 years.
 
 ## Built: the woven look (2026-12-24, branch `claude/inspiring-sagan-92v9c6`)
-Jonas found the page too much like any other app. He picked this from three directions, and asked for it to be easier to read. He has not tried it yet. The rules are the same (version 3), so saved worlds and links stay as they are.
+Jonas found the page too much like any other app. He picked this from three directions, and asked for it to be easier to read. The rules are the same (version 3), so saved worlds and links stay as they are.
 
 **The idea:** the people of Holm weave their history. The island stays as it was, and everything around it is cloth.
 - **Three grounds, so that things can be told apart.** Red behind the island. Undyed wool with dark letters for whatever can be tapped or must be read quickly. Indigo for time and for stories. Gold is the god: Play, belief, his own acts.
 - Text that means the same thing has another shade on wool than on a dark ground. The first rules in `style.css` set both, so use the variables (`--text`, `--quiet`, `--people0`...) and not colours. All of them have a contrast of at least 5.7 to 1.
 - Alegreya Sans for signs and buttons, Alegreya to read, Jacquard 24 (blackletter) only for the name of the game and of a myth. Never use it for anything that has to be read quickly.
-- A button is a patch with a seam, and the seam is a real border. So it is still there with forced colours or more contrast.
+- A button is a plain patch of wool. Only the gold way on (Play, Go on, Read the book) has a seam. All of them have a real border, so they are still there with forced colours.
 
 **How the weaving works** (all of it is code, there are no image files)
 - `motifs.ts`: pictures written as text, one letter for each dye. `weave.ts`: cloth, the dyes, and the drawing on a canvas.
@@ -249,7 +249,12 @@ Jonas found the page too much like any other app. He picked this from three dire
 - **Every version of a myth has a tapestry** (`weaveMyth` in `tapestry.ts`), as wrong as the story is by then: nobody in it, then the figure, then the wrong way round with a ruler beside, then a hole where the figure was.
 - A new figure in `myths.ts` needs an entry in `FIGURES`, and a new power needs one in `POWER_WEAVES` and `DEED_WEAVES`. A test fails if a figure has none.
 
-**On a phone** there are two headlines under the powers instead of three, or Play would be below the first screen (390 by 664).
+**After Jonas tried it on his phone:** it looks good, but it was cramped and too busy. So a phone shows less, with more room around it. He has not tried this yet.
+- Everything stays `--side` away from the edges, the bottle too. Before you add something here, take something else away: Play must still end above 664.
+- One headline under the powers. Longer words, as while aiming, lie over the year until they are done.
+- Undo and − are not seen while they can do nothing, but keep their place. There is no + on a touch screen, since two fingers or two taps do the same.
+- One line for each tribe, without its ruler. A town's story still names the ruler.
+- Prices are quiet, and the years to come are only faint threads.
 
 **Fixed:** some lines in the history could make the page a little wider than a phone, so that it slid sideways.
 
