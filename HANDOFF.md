@@ -197,9 +197,24 @@ Jonas has not tried this yet. He picked these five from a list of suggestions.
 
 **Testing:** timing in the browser pane is only right while the pane is on screen. Hidden, it runs at 3 frames a second.
 
+## Built: the book of the world (2026-12-24, branch `book-of-the-world`)
+Jonas has not tried this yet. The rules are the same (version 3), so saved worlds and links stay as they are.
+
+- When play reaches year 500, a book opens: who is left and what they think of the god, every myth beside what really happened, the longest thread that the god began, and what became of the family that is followed.
+- Scrubbing to 500 does not open it. "Read the book" takes the place of the speeds in the last year, at the same height.
+- `src/data/book.ts` has the words, `src/view/book.ts` what goes in it (no drawing), `openBook` in `main.ts` the page. It is a native `<dialog>`, full screen on a phone.
+- `Painter.sketch` draws a piece of the island in any year. Each myth has one, from the year it really happened. When both tribes tell of the same event, their stories share one picture and one truth.
+- `longestThread` in `tell.ts` can now be asked for a thread that starts at given events.
+- `npm test` only runs `test/`, so worktrees no longer count.
+
+**More than 500 years?** Measured on 40 seeds over 1500 years, with three acts before 260. Speed is no problem (about 0.25 s). The content runs out:
+- Lines that reuse a wording: 12% in the third century, 45% in the fifth, 72% in the seventh, over 80% from the ninth.
+- New towns stop around 300, and by 600 no new myths come, since a story has four versions and the last comes after 300 years.
+- So `YEARS` should only go up together with something new for the later centuries. Raising it does not change the first 500 years.
+
 ## Working with Jonas
 - He tries everything on his phone, in portrait. Check that size first, touch and scrolling included.
 - Vercel builds a preview for every pull request and puts `main` live. Give him the preview link, and merge when he says so.
 
 ## Next
-The plan for v1 and the five features above are built. Jonas still has to try the quake, the stranger, the tide, sharing and saving, `alive-and-polish` and `five-features` on his phone. What comes after that is his choice; `PLAN.md` has "Later ideas".
+The plan for v1, the five features and the book are built. Jonas still has to try the quake, the stranger, the tide, sharing and saving, `alive-and-polish`, `five-features` and the book on his phone. What comes after that is his choice; `PLAN.md` has "Later ideas". If he wants longer histories, begin with what the later centuries are about (see "More than 500 years?").

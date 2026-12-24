@@ -34,6 +34,12 @@ function spots(town: Spot & { id: number }, from: number, to: number, spacing: n
 const housesIn = (town: TownView) => Math.max(2, Math.min(14, Math.round(Math.sqrt(town.pop) / 2.6)))
 const reachOf = (town: TownView) => (town.goneSince === null ? 3.9 * Math.sqrt(housesIn(town)) : 6)
 
+/** The size of a sketch, in art pixels. */
+export const SKETCH_W = 150
+export const SKETCH_H = 60
+/** The moment to draw, in seconds: lightning is striking and a stranger is almost there. */
+const SKETCHED_AT = 4
+
 /** From this close, the island is drawn finer and people can be told apart. */
 export const CLOSE_FROM = 1.5
 
@@ -144,6 +150,18 @@ export class Painter {
     c.drawImage(this.stand, 0, 0, width, height)
     c.globalCompositeOperation = 'source-over'
     c.drawImage(this.glass, 0, 0, width, height)
+  }
+
+  /** A piece of the island around a tile, as it was that year, without the bottle. */
+  sketch(canvas: HTMLCanvasElement, now: Snapshot, at: Spot): void {
+    this.paint(now, SKETCHED_AT, true)
+    const c = canvas.getContext('2d')!
+    c.imageSmoothingEnabled = false
+    const [w, h] = [SKETCH_W, SKETCH_H]
+    const { x, y } = centre(at)
+    const left = Math.max(0, Math.min(ART_W - w, x - w / 2))
+    const top = Math.max(0, Math.min(ART_H - h, y - h / 2))
+    c.drawImage(this.world, left * FINE, top * FINE, w * FINE, h * FINE, 0, 0, canvas.width, canvas.height)
   }
 
   /** `seconds` only moves water, fire and people. */

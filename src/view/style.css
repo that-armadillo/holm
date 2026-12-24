@@ -580,6 +580,11 @@ meter::-moz-meter-bar {
   display: flex;
 }
 
+/* As tall as the speeds, whose place it takes in the last year. */
+#read-book {
+  margin-block: 0.36rem;
+}
+
 #speeds legend {
   position: absolute;
   clip-path: inset(50%);
@@ -691,23 +696,23 @@ h3 {
   color: var(--foam);
 }
 
-#myths article {
+.myth {
   margin: 1rem 0 1.75rem;
 }
 
-#myths article p {
+.myth p {
   margin-top: 0.35rem;
   line-height: 1.4;
 }
 
-#myths .truth {
+.myth .truth {
   margin-top: 0.8rem;
   padding-left: 0.8rem;
   border-left: 2px solid var(--yours);
   color: var(--mist);
 }
 
-#myths .truth b {
+.myth .truth b {
   display: block;
   font-weight: 400;
   color: var(--yours);
@@ -895,23 +900,75 @@ h2:focus {
   outline: none;
 }
 
+#book {
+  width: min(40rem, 100vw);
+  max-width: none;
+  max-height: calc(100dvh - 3rem);
+  padding: 0 1.5rem 2rem;
+  border: 2px solid var(--cork);
+  background: var(--wall);
+  color: inherit;
+}
+
+#book:modal {
+  overscroll-behavior: contain;
+}
+
+#book::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(30, 23, 40, 0.75);
+}
+
+#book .head {
+  padding-top: 1.25rem;
+}
+
+#book h2 {
+  overflow-wrap: anywhere;
+}
+
+#pages section {
+  margin-top: 2rem;
+}
+
+/* Apart from the titles of the stories. */
+#pages section > h3 {
+  color: var(--cork);
+}
+
+#pages section > p {
+  margin-top: 0.5rem;
+}
+
+.myth canvas {
+  height: auto;
+  margin-top: 0.8rem;
+}
+
+#book .skipped {
+  display: block;
+  margin: 0 0 0.8rem 2.6rem;
+  color: var(--mist);
+}
+
 .about {
   color: var(--mist);
   line-height: 1.35;
 }
 
-#reading ol {
+:is(#reading, #book) ol {
   margin-top: 0.75rem;
 }
 
-#reading li {
+:is(#reading, #book) li {
   display: grid;
   grid-template-columns: 2.6rem 1fr;
   margin-bottom: 0.8rem;
   line-height: 1.4;
 }
 
-#reading li b {
+:is(#reading, #book) li b {
   font-weight: 400;
   color: var(--cork);
   font-variant-numeric: lining-nums;
@@ -949,7 +1006,7 @@ h2:focus {
 }
 
 /* Quieter than the buttons that change the world. */
-#close {
+.close {
   position: relative;
   float: right;
   margin: 0 0 0.5rem 1rem;
@@ -958,13 +1015,13 @@ h2:focus {
 }
 
 /* A finger needs more room than the word takes. */
-#close::after {
+.close::after {
   content: '';
   position: absolute;
   inset: -0.6rem;
 }
 
-#close:hover {
+.close:hover {
   background: none;
   border-color: var(--foam);
 }
@@ -1124,6 +1181,17 @@ h2:focus {
 
   #tribes .ruler {
     display: inline;
+  }
+}
+
+/* The whole screen, or two edges would meet the thumb. */
+@media (max-width: 820px) {
+  #book {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    padding-inline: 0.75rem;
+    border: 0;
   }
 }
 

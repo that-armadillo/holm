@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { longestThread } from '../src/chronicle/tell.ts'
 import { RULES, simulate, YEARS } from '../src/sim/simulate.ts'
 import { ART_W, inSea } from '../src/view/bottle.ts'
 import { readActs, readCode, writeActs, writeCode, type Recipe } from '../src/view/acts.ts'
+import { bookOf } from '../src/view/book.ts'
 import { clamp, MAX_ZOOM, project, unproject, WHOLE, zoomAt } from '../src/view/camera.ts'
 import { familyOf, homeOf, householdsOf, livingIn } from '../src/view/family.ts'
 import { askedIn, createHistory } from '../src/view/history.ts'
@@ -294,6 +296,62 @@ describe('a family', () => {
     for (const wrong of ['91.12.8', '0.1.1.1', '91.60.8.1', '91.12.8.3', 'x.1.1.1', '91.12.8.-1']) expect(readCode(`seed=one&kin=${wrong}`)!.kin, wrong).toBeUndefined()
     // The same world with someone else to follow takes its place on the shelf.
     expect(shelve([writeCode({ seed: 'one', rules: RULES, acts: [] })], code)).toEqual([code])
+  })
+})
+
+describe('the book', () => {
+  const powers = ['rain', 'lightning', 'quake', 'stranger', 'tide'] as const
+  /** Two different acts on the same town in each world. */
+  const meddled = SEEDS.map((seed, i) => {
+    const { x, y } = createHistory(seed).snapshots[79]!.towns[0]!
+    return createHistory(seed, [80, 200].map((year, n) => ({ year, power: powers[(i + n * 2) % 5]!, x, y })))
+  })
+  const everyText = ({ opening, peoples, thread, family }: ReturnType<typeof bookOf>) =>
+    [opening, ...peoples, thread?.about, ...(thread?.links ?? []).map(({ text }) => text), family?.title, family?.text].filter((t) => t !== undefined)
+
+  it('is written in whole sentences, whatever happened', () => {
+    for (const history of [...meddled, ...SEEDS.map((seed) => createHistory(seed))]) {
+      const [home] = householdsOf(history, history.places[0]!, 100)
+      for (const text of everyText(bookOf(history, home ?? null))) {
+        expect(text).toMatch(/^\S.*\S$/)
+        expect(text).not.toMatch(/[{}]|undefined|null|NaN| {2}/)
+      }
+    }
+  })
+
+  it('has every story, in the order in which things happened', () => {
+    for (const history of meddled) {
+      const { myths } = bookOf(history, null)
+      expect(myths).toHaveLength(history.myths.length)
+      const ids = myths.map(({ truth }) => truth.event.id)
+      expect(ids).toEqual(ids.toSorted((a, b) => a - b))
+    }
+  })
+
+  it('follows a thread that the god began, link by link, and leaves out the middle of a long one', () => {
+    let long = 0
+    for (const { world } of meddled) {
+      const deeds = new Set(world.outcomes.flatMap(({ event }) => event ?? []))
+      const thread = longestThread(world, deeds)
+      if (thread.length > 0) expect(deeds).toContain(thread[0]!.id)
+      thread.slice(1).forEach((event, i) => expect(event.causes[0]).toBe(thread[i]!.id))
+    }
+    for (const history of meddled) {
+      const links = bookOf(history, null).thread?.links ?? []
+      expect(links.length).toBeLessThanOrEqual(10)
+      if (links.some(({ year }) => year === null)) long++
+    }
+    expect(long).toBeGreaterThan(0)
+  })
+
+  it('claims nothing for a god who did nothing', () => {
+    for (const seed of SEEDS) {
+      const { opening, myths, peoples, thread } = bookOf(createHistory(seed), null)
+      expect(opening).toContain('did not do a thing')
+      expect(myths).toEqual([])
+      expect(peoples.join()).not.toMatch(/\byou/i)
+      expect(thread?.about).toContain('no part in it')
+    }
   })
 })
 
