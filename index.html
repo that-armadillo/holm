@@ -31,6 +31,7 @@
         </div>
         <div id="god">
           <p id="belief"><span>Belief</span> <meter min="0" max="100" aria-label="Belief"></meter> <b></b></p>
+          <ul id="regard"></ul>
           <div id="powers" role="group" aria-label="Powers"></div>
           <button id="undo" type="button">Undo</button>
           <div id="telling">
@@ -59,9 +60,15 @@
       </section>
       <section id="reading" aria-label="Story">
         <div id="lately">
-          <h2>Lately</h2>
-          <p class="about">Pick a town or a ruin to read its story. Zoom in to watch the people.</p>
-          <ol></ol>
+          <div class="tabs" role="group" aria-label="What to read">
+            <button id="see-lately" type="button">Lately</button>
+            <button id="see-myths" type="button">Myths</button>
+          </div>
+          <div id="news">
+            <p class="about">Pick a town or a ruin to read its story. Zoom in to watch the people.</p>
+            <ol></ol>
+          </div>
+          <div id="myths" hidden></div>
         </div>
         <div id="story" hidden>
           <div class="head">

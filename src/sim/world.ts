@@ -1,5 +1,6 @@
 import { EVENTS, type EventType } from '../data/events.ts'
 import { NAME_STYLES, TEMPERAMENTS, TRAITS, type NameStyle, type Temperament, type Trait } from '../data/names.ts'
+import type { MythKind } from '../data/myths.ts'
 import { BELIEF, type Power } from '../data/powers.ts'
 import { around, createIsland, distance, type Island, type Tile } from './island.ts'
 import { Rng, type Key } from './rng.ts'
@@ -59,6 +60,18 @@ export interface Town {
   gone: { year: number; event: number } | null
 }
 
+/** One tribe's story about the first act of its kind. Later ones feed it. */
+export interface Myth {
+  kind: MythKind
+  /** Which of the two figures in the data. The other tribe has the other. */
+  figure: number
+  acts: number[]
+  /** The events in which it was told, a little more wrong each time. */
+  told: number[]
+  again: boolean
+  hero: string
+}
+
 export interface Tribe {
   id: number
   name: string
@@ -76,6 +89,13 @@ export interface Tribe {
   captive: { name: string; event: number; year: number } | null
   /** Whoever last led a raid and came home. */
   captain: { name: string; home: number; year: number } | null
+  /** Kind and cruel things from the sky, as this tribe sees it. */
+  favour: Ledger
+  wrath: Ledger
+  /** They have had enough of the god, and say so. */
+  defiant: boolean
+  temple: { town: number; faith: 'worship' | 'fear'; event: number } | null
+  myths: Myth[]
   /** Things this tribe did that its seers may bring up. */
   sins: number[]
 }
@@ -336,6 +356,11 @@ function makeTribe(w: World, id: number, style: number, temper: number): Tribe {
     exile: null,
     captive: null,
     captain: null,
+    favour: [],
+    wrath: [],
+    defiant: false,
+    temple: null,
+    myths: [],
     sins: [],
   }
 }

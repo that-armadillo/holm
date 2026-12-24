@@ -20,6 +20,8 @@ export const BELIEF = {
   most: 100,
   /** Gained every year. */
   refill: 1,
+  /** Gained on top of that for every temple. */
+  temple: 0.3,
   /** Gained by an act that everyone alive sees. Fewer witnesses, less belief. */
   seen: 20,
   /** How many times as much an act is worth when it saves people. */

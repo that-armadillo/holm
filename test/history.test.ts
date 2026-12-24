@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { consequences, tell } from '../src/chronicle/tell.ts'
+import { MYTHS } from '../src/data/myths.ts'
 import { NAME_STYLES } from '../src/data/names.ts'
 import { aimAt, simulate } from '../src/sim/simulate.ts'
 import type { World } from '../src/sim/world.ts'
@@ -16,7 +17,13 @@ function strike(seed: string, year: number): World {
 }
 
 /** Uses every power, all through history. */
+const meddled = new Map<string, World>()
 function meddle(seed: string): World {
+  const w = meddled.get(seed) ?? growMeddled(seed)
+  meddled.set(seed, w)
+  return w
+}
+function growMeddled(seed: string): World {
   const { tiles } = simulate(seed, [], 1).island
   const forest = tiles.filter((t) => t.forest)
   const land = tiles.filter((t) => t.land)
@@ -137,6 +144,44 @@ describe('belief', () => {
       const happened = w.outcomes.filter((o) => o.event !== null)
       expect(happened.length).toBeGreaterThan(10)
       expect(w.outcomes.some((o) => o.refused === 'belief')).toBe(true)
+    }
+  })
+})
+
+describe('myths', () => {
+  const told = (w: World) => w.events.filter((e) => e.type === 'myth')
+
+  it('need a god: an island left alone has none', () => {
+    for (const w of worlds) {
+      expect(w.events.filter((e) => ['myth', 'temple', 'defiance', 'humbled', 'heresy'].includes(e.type))).toEqual([])
+    }
+  })
+
+  it('drift in order, from an act that this tribe could see', () => {
+    for (const seed of SEEDS.slice(0, 15)) {
+      const w = meddle(seed)
+      expect(told(w).length).toBeGreaterThan(4)
+      for (const tribe of w.tribes) {
+        for (const myth of tribe.myths) {
+          const years = [myth.acts[0]!, ...myth.told].map((id) => w.events[id]!.year)
+          expect(years).toEqual(years.toSorted((a, b) => a - b))
+          expect(years[1] ?? Infinity).toBeGreaterThanOrEqual(years[0]! + 25)
+        }
+      }
+    }
+  })
+
+  it('are never told the same way by both tribes', () => {
+    for (const seed of SEEDS.slice(0, 15)) {
+      const keys = told(meddle(seed)).map((e) => e.key)
+      expect(new Set(keys).size).toBe(keys.length)
+    }
+  })
+
+  it('only use words that the telling can fill in', () => {
+    const slots = new Set(['tribe', 'tribeFolk', 'town', 'place', 'when', 'hero', 'age', 'wrong', 'foe'])
+    for (const { told, again } of Object.values(MYTHS).flat()) {
+      for (const words of [...told, again]) for (const [, slot] of words.matchAll(/\{(\w+)\}/g)) expect(slots, words).toContain(slot)
     }
   })
 })

@@ -1,3 +1,4 @@
+import * as faith from './faith.ts'
 import * as rules from './rules.ts'
 import type { Power } from '../data/powers.ts'
 import { createWorld, livingTowns, type Intervention, type World } from './world.ts'
@@ -21,6 +22,10 @@ const EACH_YEAR = [
   rules.neighbours,
   rules.war,
   rules.seers,
+  faith.drift,
+  faith.worship,
+  faith.heresy,
+  faith.forgive,
   rules.forget,
 ]
 

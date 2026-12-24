@@ -61,8 +61,23 @@ Jonas has tried steps 1 and 2 and likes both. He asked for names that are easier
 - A town's story now gives the year of a cause the first time it comes up there (`Reader` in `tell.ts`).
 - The page no longer scrolls sideways on a phone when zoomed in.
 
+## Shipped: step 3b, the myths (2026-12-24)
+**The stories** (`src/data/myths.ts` for all the words, `src/sim/faith.ts` for the rules)
+- Every tribe that sees an act starts a story about it. It is told again after about 25, 95, 190 and 300 years, more wrong each time: bigger, then a named figure, then the wrong place, then a custom nobody can explain.
+- One story per tribe and kind of act. Later acts of the same kind feed it. Six kinds: rain, flood, fire, woods, justice (the other tribe was hit) and envy (the other tribe got the rain).
+- Each kind has two figures and each tribe gets a different one, so they never tell it the same way.
+- To change a story, edit its five lines. A new figure needs all five.
+
+**What people think of the god**
+- `favour` and `wrath` are ledgers, like grudge and pride. The difference makes a tribe worship, fear or defy.
+- Worship: calmer towns. Fear: less war. Defiance: more war, no belief from what they see, and no temple, until the god hits them again or a gentle ruler comes.
+- Temples add belief every year. They look different for love and for fear.
+- `heresy`: when both tribes have named figures for the same act, they can fall out over it, and that can lead to war.
+- An island nobody meddles with has exactly the history it had before. A test checks that it has no myths.
+
+**On the page:** a Myths tab with the current version beside what really happened, and the older versions under it. What each tribe thinks of you is next to the powers.
+
 ## Next
 Stop after each, so that Jonas can try it.
-- **3b, myths:** each act becomes a story that drifts over the centuries. Each tribe tracks whether the god was kind or wrathful, and it changes their temples, behaviour and myths. The hook of the game.
-- **3c:** quake, raise and lower land, the stranger.
+- **3c:** quake, raise and lower land, the stranger. Each new power needs a kind of myth.
 - **3d:** share codes with a rules version, and the shelf of saved worlds.

@@ -90,7 +90,7 @@ let buttons: { place: Place; button: HTMLButtonElement }[] = []
 const share = (y: number) => `${((y - 1) / (YEARS - 1)) * 100}%`
 function showHistory(): void {
   lately = history.lines.map((line) => ({ line, item: entry(line) }))
-  find('#lately ol').replaceChildren(...lately.map(({ item }) => item).toReversed())
+  find('#news ol').replaceChildren(...lately.map(({ item }) => item).toReversed())
 
   buttons = history.places.map((place) => {
     const button = make('button', 'place') as HTMLButtonElement
@@ -208,6 +208,70 @@ find('#undo').addEventListener('click', () => {
   rewrite(acts.slice(0, -1))
 })
 
+/* What people make of the god */
+
+const VIEW_OF_GOD = { worship: 'worship you', fear: 'fear you', defiance: 'defy you' }
+
+let reading: 'lately' | 'myths' = 'lately'
+/** What the myths panel shows, so it is only rebuilt when a story changes. */
+let mythsShown = ''
+
+function read(which: typeof reading): void {
+  reading = which
+  render()
+}
+find('#see-lately').addEventListener('click', () => read('lately'))
+find('#see-myths').addEventListener('click', () => read('myths'))
+
+function showMyths(): void {
+  const known = history.myths.flatMap((myth) => {
+    const told = myth.told.filter(({ event }) => event.year <= year)
+    return told.length > 0 ? [{ ...myth, told }] : []
+  })
+  find('#see-myths').textContent = known.length > 0 ? `Myths ${known.length}` : 'Myths'
+  find('#news').hidden = reading !== 'lately'
+  find('#myths').hidden = reading !== 'myths'
+  find('#see-lately').setAttribute('aria-pressed', String(reading === 'lately'))
+  find('#see-myths').setAttribute('aria-pressed', String(reading === 'myths'))
+
+  const seen = known.map(({ tribe, truth, told }) => [tribe, truth.event.id, told.at(-1)!.event.id].join('.')).join(' ')
+  const key = `${writeActs(acts)} ${seen}`
+  if (reading !== 'myths' || mythsShown === key) return
+  mythsShown = key
+
+  if (known.length === 0) {
+    const none = history.world.outcomes.some((o) => o.event !== null && o.act.year <= year)
+      ? 'Those who saw it are still alive, so nobody has made a story of it yet. Give them a generation.'
+      : 'Nobody tells stories about you yet. Strike something, or send rain, and let the years pass.'
+    find('#myths').replaceChildren(make('p', 'about', none))
+    return
+  }
+  // The one that changed last comes first.
+  known.sort((a, b) => b.told.at(-1)!.event.year - a.told.at(-1)!.event.year)
+  find('#myths').replaceChildren(
+    ...known.map(({ tribe, figure, truth, told }) => {
+      const card = make('article')
+      const now = told.at(-1)!
+      const title = told.length > 1 ? figure : String(now.event.vars.story)
+      const who = make('p', 'about')
+      who.append('Told by ', ...coloured(history.world.tribes[tribe]!.name), ` in ${now.event.year}`)
+      const words = make('p')
+      words.append(...coloured(now.text))
+      const really = make('p', 'truth')
+      really.append(make('b', '', `What happened in ${truth.event.year}`), ...coloured(truth.text))
+      card.append(make('h3', '', capital(title)), who, words, really)
+      if (told.length > 1) {
+        const older = make('details')
+        const list = make('ol')
+        list.append(...told.slice(0, -1).map(entry))
+        older.append(make('summary', '', 'How they told it before'), list)
+        card.append(older)
+      }
+      return card
+    }),
+  )
+}
+
 /* The story of one place */
 
 let storyItems: { line: Line; item: HTMLElement }[] = []
@@ -250,7 +314,8 @@ function about(place: Place, now: Snapshot): string {
     : tribe.capital === town.id
       ? `${people}. ${capital(tribe.title)} ${tribe.ruler} rules ${tribe.name} from here.`
       : `${people} of ${tribe.name}, under ${capital(tribe.title)} ${tribe.ruler}.`
-  return town.wonder ? `${rule} Home of ${town.wonder}.` : rule
+  const holy = tribe.temple?.town === town.id ? ` Its temple was built ${tribe.temple.faith === 'worship' ? 'to thank you' : 'out of fear of you'}.` : ''
+  return (town.wonder ? `${rule} Home of ${town.wonder}.` : rule) + holy
 }
 
 /* Showing a year */
@@ -328,6 +393,15 @@ function render(): void {
     }),
   )
 
+  find('#regard').replaceChildren(
+    ...now.tribes.flatMap((tribe, i) => {
+      if (!tribe.stance) return []
+      const item = make('li')
+      item.append(make('span', `people${i}`, capital(tribe.name)), ` ${VIEW_OF_GOD[tribe.stance]}`)
+      return item
+    }),
+  )
+  showMyths()
   story.hidden = !open
   find('#lately').hidden = open !== null
   if (open) {
@@ -392,7 +466,7 @@ function fit(): void {
   const beside = innerWidth > 820
   const wide = beside ? find('#stage').clientWidth : document.documentElement.clientWidth - 6
   // Everything above and below the bottle stays on screen with it.
-  const rest = find('header').offsetHeight + find('#god').offsetHeight + find('#time').offsetHeight + 38
+  const rest = find('header').offsetHeight + find('#god').offsetHeight + find('#time').offsetHeight + 50
   const tall = beside ? Math.max(ART_H, innerHeight - rest) : Infinity
   const scale = Math.min(wide / ART_W, tall / ART_H)
   const whole = Math.ceil(scale * devicePixelRatio)
