@@ -219,9 +219,9 @@ const defs = {
       'none:plain': [
         '{plague} came to {places} out of nowhere that anyone could name. {dead} died.',
       ],
-      raid: ['Nobody had buried the dead properly after {cause}. {plague} came up out of the ditch at {town}, and {dead} died in {places}.'],
+      raid: ['Nobody had buried the dead properly after {cause}. {plague} came up out of the ditch, and {dead} died in {places}.'],
       repelled: ['{town} had won, and left the enemy lying where they fell. {plague} followed {cause}. {dead} died in {places}, more than the battle had killed.'],
-      conquest: ['An army is a good way to move a fever. {plague} came to {town} with {cause}, and killed {dead} in {places} without asking whose side they were on.'],
+      conquest: ['An army is a good way to move a fever. {plague} came with {cause}, and killed {dead} in {places} without asking whose side they were on.'],
       flood: ['The water had gone down, but the wells were never right after {cause}. {plague} took {dead} in {places}.'],
       stranger: [
         'It began in the house where the stranger had slept. Then it was the house next door. After {cause}, {plague} took {dead} in {places}.',
@@ -241,7 +241,7 @@ const defs = {
         'Hunger opens the door and sickness walks in. {town} was still thin from {cause} when {plague} arrived. {dead} died in {places}.',
         '{plague} found {town} weakened by {cause}. {dead} died in {places}. There was no one strong enough to dig, so they used the root cellars.',
       ],
-      migrate: ['{cause} had put nine sleepers in every room. By autumn {plague} was in {town}, and {dead} were dead in {places}.'],
+      migrate: ['{cause} had put nine sleepers in every room. By autumn {plague} had moved in as well, and {dead} were dead in {places}.'],
       any: ['{town} had been getting more crowded and less clean since {cause}. {plague} took {dead} in {places}.'],
     },
   },
@@ -368,7 +368,7 @@ const defs = {
     },
   },
   debt: {
-    ref: 'the unpaid grain of {town}',
+    ref: 'the unpaid grain[ of {town}]',
     weight: 2,
     effects: { grudge: 3.5 },
     chapter: 'The Unpaid Grain',
@@ -525,7 +525,7 @@ const defs = {
     },
   },
   split: {
-    ref: 'the breaking-away of {town}',
+    ref: 'the breaking-away[ of {town}]',
     weight: 3,
     effects: { pride: -1.5 },
     chapter: 'Free {town}',

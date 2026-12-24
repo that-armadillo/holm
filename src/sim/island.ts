@@ -55,6 +55,12 @@ export function around(island: Island, x: number, y: number, radius: number): Ti
   return found
 }
 
+/** How far from the edge of the map the ground begins to sink, in tiles, and how much further in that can be. */
+const SHELF = 4
+const RUGGED = 4
+/** How round the corners of the map are, in tiles. */
+const CORNER = 11
+
 export function createIsland(rng: Rng): Island {
   const tiles: Tile[] = []
   for (let y = 0; y < HEIGHT; y++) {
@@ -62,7 +68,12 @@ export function createIsland(rng: Rng): Island {
       const nx = (x + 0.5) / WIDTH - 0.5
       const ny = (y + 0.5) / HEIGHT - 0.5
       const falloff = 1 - length(nx, ny) * 2.1
-      const height = falloff * 0.75 + (noise(rng, 'height', x / 9, y / 6) - 0.5) * 0.9 + 0.08
+      // The ground sinks towards the edge of the map, or the coast would be cut off straight there.
+      const sideways = Math.max(0, CORNER - Math.min(x, WIDTH - 1 - x))
+      const upright = Math.max(0, CORNER - Math.min(y, HEIGHT - 1 - y) * 1.6)
+      const margin = CORNER - length(sideways, upright) - noise(rng, 'shelf', x / 5, y / 3) * RUGGED
+      const sinks = Math.max(0, SHELF - margin) * (0.52 / SHELF)
+      const height = falloff * 0.75 + (noise(rng, 'height', x / 9, y / 6) - 0.5) * 0.9 + 0.08 - sinks
       tiles.push({ x, y, height, land: height > 0.12, river: false, flowsTo: null, forest: false, coast: false, mass: 0, soil: 0, fertile: 0 })
     }
   }

@@ -145,9 +145,29 @@ Jonas has not tried this yet.
 - Storage that is missing, full or broken gives an empty shelf or a message, never a broken page.
 - **Safari can clear what a site has stored after about a week without a visit.** A shared link is the lasting copy.
 
+## Built: combing through for bugs and life (2026-12-24, branch `alive-and-polish`)
+Jonas has not tried this yet.
+
+**Rules version 2.** Every island and history is different from version 1, so saved worlds and old links open with the warning.
+- The ground sinks towards the edge of the map (`SHELF`, `RUGGED`, `CORNER` in `island.ts`). Before, most coasts were cut off straight there. Islands are about a fifth smaller, the pacing is the same.
+- A town that rises against its conquerors ends its trade pact. Before, it went on trading with its own tribe as if with strangers.
+
+**On the island** (`life.ts`, only drawing, all from the year and the clock)
+- Roads from a town to the towns that grew out of it, and between trading towns. Dotted at first, worn through after 60 years, planks over rivers. Travellers follow them (`onWay`).
+- Smoke from the houses, except in towns that burn or mourn. A fishing boat for each town near the sea. Gulls. Shadows of clouds, except in a drought.
+- Rivers wind. The far view is painted 5 times a second instead of 2.5.
+
+**On the page**
+- On a phone the two empty lines under the powers show the last big event. A tap opens that town's story.
+- On a phone the powers no longer jump when a tribe forms or loses an opinion.
+- Reloading comes back to the same year (`sessionStorage`). Space plays and pauses after a speed was picked.
+- The tap on a headline goes to that event in the story and marks it. On a phone the town's name and Close stay in view while the story scrolls.
+- Nothing under the bottle may change height from year to year, or the page moves during play. Checked for all 500 years of three worlds, from 320 to 1920 pixels wide. That is why a tribe's line never wraps.
+- `Painter.prepare` draws one ground at a time, so a world with many tides does not freeze the page.
+
 ## Working with Jonas
 - He tries everything on his phone, in portrait. Check that size first, touch and scrolling included.
 - Vercel builds a preview for every pull request and puts `main` live. Give him the preview link, and merge when he says so.
 
 ## Next
-Step 3 is complete, and with it the plan for v1. Jonas still has to try the quake, the stranger, the tide, and sharing and saving on his phone. What comes after that is his choice; `PLAN.md` has "Later ideas".
+Step 3 is complete, and with it the plan for v1. Jonas still has to try the quake, the stranger, the tide, sharing and saving, and the branch `alive-and-polish` on his phone. What comes after that is his choice; `PLAN.md` has "Later ideas".

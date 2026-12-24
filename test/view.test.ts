@@ -4,6 +4,7 @@ import { ART_W, inSea } from '../src/view/bottle.ts'
 import { readActs, readCode, writeActs, writeCode, type Recipe } from '../src/view/acts.ts'
 import { clamp, MAX_ZOOM, project, unproject, WHOLE, zoomAt } from '../src/view/camera.ts'
 import { createHistory } from '../src/view/history.ts'
+import { onWay } from '../src/view/life.ts'
 import { People } from '../src/view/people.ts'
 import { leadsTo, loadShelf, shelve, storeShelf } from '../src/view/shelf.ts'
 import { centre, createTerrain, heights, isLand } from '../src/view/terrain.ts'
@@ -213,6 +214,19 @@ describe('new land', () => {
       }
     }
     expect(risen).toBeGreaterThan(40)
+  })
+})
+
+describe('a road', () => {
+  it('is the same there and back, and ends in both towns', () => {
+    const [a, b] = [{ x: 40, y: 90 }, { x: 95, y: 60 }]
+    for (const along of [0, 0.2, 0.5, 0.9, 1]) {
+      const [there, back] = [onWay(a, b, along), onWay(b, a, 1 - along)]
+      expect(there.x).toBeCloseTo(back.x)
+      expect(there.y).toBeCloseTo(back.y)
+    }
+    expect(onWay(a, b, 0).x).toBeCloseTo(a.x)
+    expect(onWay(a, b, 1).y).toBeCloseTo(b.y)
   })
 })
 

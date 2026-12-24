@@ -2,6 +2,7 @@ import type { EventType } from '../data/events.ts'
 import type { HistoryEvent } from '../sim/world.ts'
 import type { History, Snapshot, TownView } from './history.ts'
 import { CLOTHES, type Picture } from './sprites.ts'
+import { onWay } from './life.ts'
 import { centre, type Terrain } from './terrain.ts'
 
 export interface Spot {
@@ -114,18 +115,18 @@ export class People {
       const start = (seconds * WALK * 1.5) / length
       for (let i = 0; i < 6; i++) {
         const along = (((start - (i >> 1) * (3 / length)) % 1) + 1) % 1
-        const row = { x: 0, y: (i % 2) * 2.4 - 1.2 }
-        const shift = (s: Spot) => ({ x: s.x + row.x, y: s.y + row.y })
-        things.push(...this.walker(shift(a), shift(b), along, seconds + i * 0.4, road[2], clothes(event.tribe!, i)))
+        things.push(...this.walker(a, b, along, seconds + i * 0.4, road[2], clothes(event.tribe!, i), (i % 2) * 2.4 - 1.2))
       }
     }
     return things
   }
 
-  /** Someone part of the way from one spot to another. Whoever has to cross the sea goes by boat. */
-  private walker(a: Spot, b: Spot, along: number, seconds: number, how: 'walk' | 'spear' | 'pack' | 'cart', colours: Record<string, string>): Thing[] {
-    const x = a.x + (b.x - a.x) * along
-    const y = a.y + (b.y - a.y) * along
+  /** Someone part of the way from one spot to another, `beside` the middle of the road. Whoever has to cross the sea goes by boat. */
+  private walker(a: Spot, b: Spot, along: number, seconds: number, how: 'walk' | 'spear' | 'pack' | 'cart', colours: Record<string, string>, beside = 0): Thing[] {
+    // In town they go straight to the door.
+    const spot = how === 'walk' ? { x: a.x + (b.x - a.x) * along, y: a.y + (b.y - a.y) * along } : onWay(a, b, along)
+    const x = spot.x
+    const y = spot.y + beside
     const flip = b.x < a.x
     if (!this.terrain.land(Math.round(x), Math.round(y))) return how === 'walk' ? [] : [{ x, y, picture: 'boat', colours, flip }]
     if (how === 'cart') return [{ x, y, picture: 'cart', flip }]

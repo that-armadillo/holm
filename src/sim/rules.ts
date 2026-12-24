@@ -827,6 +827,8 @@ export function secede(w: World): void {
       const leader = personName(w, home.style, 'rebel', w.year, town.id)
       town.tribe = home.id
       town.unrest = []
+      // The road it traded along now leads to its own people.
+      if (w.pact?.towns.includes(town.id)) w.pact = null
       // Nobody builds a monument to a conquest that got away.
       tribe.pride = tribe.pride.filter((e) => e.event !== taken.id)
       record(w, 'revolt', { town, tribe: home, foe: tribe, causes: [taken.id], vars: { leader, age: w.year - taken.year } })

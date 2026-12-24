@@ -2,7 +2,8 @@ import { NAME_STYLES } from '../data/names.ts'
 import { POWERS, type Power } from '../data/powers.ts'
 import { HEIGHT, tileAt, WIDTH } from '../sim/island.ts'
 import { RULES, YEARS } from '../sim/simulate.ts'
-import type { Intervention } from '../sim/world.ts'
+import { EVENTS } from '../data/events.ts'
+import { nameOf, type Intervention } from '../sim/world.ts'
 import { readActs, readCode, writeActs, writeCode } from './acts.ts'
 import { ART_H, ART_W, inside } from './bottle.ts'
 import { clamp, MAX_ZOOM, project, unproject, WHOLE, zoomAt, type Camera } from './camera.ts'
@@ -15,6 +16,9 @@ import { centre, tileOf } from './terrain.ts'
 const LATELY = 7
 /** For how many years the map names a town after something happened there. */
 const NEWS = 3
+/** How long a headline stays while the years go by, in milliseconds, and how old it can be, in years. */
+const READ = 1800
+const STALE = 15
 
 function find<T extends Element = HTMLElement>(selector: string): T {
   const found = document.querySelector<T>(selector)
@@ -180,7 +184,7 @@ function rewrite(next: Intervention[]): void {
   acts = next
   history = createHistory(seed, acts)
   painter.follow(history)
-  setTimeout(() => painter.prepare(), 200)
+  painter.prepare()
   const lost = history.world.outcomes.find((o) => o.event === null && had.has(o.act))
   if (lost) say(`Your ${lost.act.power} in ${lost.act.year} no longer happens: ${lost.refused === 'belief' ? 'too little belief by then' : 'nothing is there now'}.`)
 
@@ -447,11 +451,18 @@ function fillStory(place: Place): void {
   find('#story ol').replaceChildren(...storyItems.map(({ item }) => item))
 }
 
-function openStory(place: Place): void {
+/** From its beginning, or at one event in it. */
+function openStory(place: Place, at?: Line): void {
   fillStory(place)
   render()
   story.scrollTop = 0
   find('#story h2').focus({ preventScroll: true })
+  const here = at && storyItems.find(({ line }) => line.event.id === at.event.id)?.item
+  if (here) {
+    here.classList.add('here')
+    here.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' })
+    return
+  }
   // On a phone the story is below the bottle.
   if (find('#reading').getBoundingClientRect().top > innerHeight - 160) {
     find('#time').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' })
@@ -465,6 +476,9 @@ function closeStory(): void {
   open = null
   render()
   if (hadFocus && !button?.hidden) button?.focus({ preventScroll: true })
+  // Far down a long story on a phone, the shorter list would begin above the screen.
+  const reading = find('#reading')
+  if (reading.getBoundingClientRect().top < 0) reading.scrollIntoView()
 }
 
 function about(place: Place, now: Snapshot): string {
@@ -537,6 +551,8 @@ function render(): void {
   for (const each of lately) each.item.hidden = !shown.has(each)
   const news = new Set(past.filter(({ line }) => year - line.event.year < NEWS).map(({ line }) => line.event.town))
 
+  showPassing(past)
+
   for (const { place, button } of buttons) {
     const town = now.towns.find((t) => t.x === place.x && t.y === place.y)
     button.hidden = !town
@@ -578,6 +594,29 @@ function render(): void {
   paint()
 }
 
+/** The last big thing that happened, for those who cannot see the list of news. */
+const passing = find('#passing')
+let headline: Line | undefined
+let headlineAt = 0
+
+function showPassing(past: typeof lately): void {
+  const latest = past.findLast(({ line }) => {
+    const { type } = line.event
+    return EVENTS[type].weight === 3 || type === 'plague' || type === 'famine' || type === 'myth'
+  })?.line
+  const next = latest && year - latest.event.year < STALE ? latest : undefined
+  if (next === headline || (playing && performance.now() - headlineAt < READ)) return
+  headline = next
+  headlineAt = performance.now()
+  passing.replaceChildren(...(next ? [make('b', '', String(next.event.year)), ...coloured(capital(nameOf(next.event)))] : []))
+}
+
+passing.addEventListener('click', () => {
+  const town = history.world.towns.find((t) => t.id === headline?.event.town)
+  const place = town && history.places.find((p) => p.x === town.x && p.y === town.y)
+  if (place) openStory(place, headline)
+})
+
 /* Time */
 
 const speed = () => Number(find<HTMLInputElement>('#speeds :checked').value)
@@ -585,6 +624,8 @@ const speed = () => Number(find<HTMLInputElement>('#speeds :checked').value)
 function setPlaying(on: boolean): void {
   if (on && year === YEARS) year = 1
   if (on && aiming) aim(null)
+  // What was said about the last act has been read by now.
+  if (on) say('')
   playing = on
   render()
 }
@@ -613,7 +654,7 @@ function frame(time: number): void {
     look()
   }
   sincePaint += passed
-  if (sincePaint > (camera.zoom >= CLOSE_FROM || painter.stormy(year) ? 0.08 : 0.4) && !calm.matches) {
+  if (sincePaint > (camera.zoom >= CLOSE_FROM || painter.stormy(year) ? 0.08 : 0.2) && !calm.matches) {
     seconds += sincePaint
     sincePaint = 0
     paint()
@@ -777,17 +818,36 @@ addEventListener('keydown', (e) => {
       moveTo({ ...goal, x: goal.x + (arrow[0] * 60) / goal.zoom, y: goal.y + (arrow[1] * 60) / goal.zoom })
     }
   }
-  if (e.key === ' ' && !(e.target as Element).closest('button, input:not([type=range])')) {
+  if (e.key === ' ' && !(e.target as Element).closest('button, a, summary, input:not([type=range], [type=radio])')) {
     e.preventDefault()
     setPlaying(!playing)
   }
 })
 addEventListener('resize', fit)
 
+/* A phone throws pages away when it needs the room. This finds the year again. */
+const YEAR_KEY = 'holm.year'
+let startsOver = false
+try {
+  const [code, kept] = JSON.parse(sessionStorage.getItem(YEAR_KEY) ?? '[]') as unknown[]
+  if (code === onScreen() && Number.isInteger(kept)) year = Math.min(YEARS, Math.max(1, kept as number))
+} catch {
+  // Then it starts at the beginning.
+}
+addEventListener('pagehide', () => {
+  try {
+    if (startsOver) sessionStorage.removeItem(YEAR_KEY)
+    else sessionStorage.setItem(YEAR_KEY, JSON.stringify([onScreen(), year]))
+  } catch {
+    // Nothing is lost but the place.
+  }
+})
+find('form').addEventListener('submit', () => (startsOver = true))
+
 showHistory()
 showWorlds()
 render()
 fit()
 document.fonts.ready.then(fit)
-setTimeout(() => painter.prepare(), 200)
+painter.prepare()
 requestAnimationFrame(frame)

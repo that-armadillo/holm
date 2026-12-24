@@ -13,7 +13,7 @@ export const YEARS = 500
  * event, a changed number, a new name. New wording does not count. A test
  * fails if this is forgotten.
  */
-export const RULES = 1
+export const RULES = 2
 
 /** Order matters: the god first, then nature, then what people make of it. */
 const EACH_YEAR = [
