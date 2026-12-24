@@ -35,12 +35,13 @@ const clothes = (tribe: number, who: number) => ({ c: CLOTHES[tribe]!, t: HAIR[w
 
 /** Everyone out and about. The same moment always gives the same picture. */
 export class People {
-  constructor(
-    public history: History,
-    private readonly terrain: Terrain,
-  ) {}
+  /** The ground they walk on, which is not the same in every year. */
+  private terrain!: Terrain
 
-  at(now: Snapshot, places: Surroundings[], seconds: number): Thing[] {
+  constructor(public history: History) {}
+
+  at(now: Snapshot, terrain: Terrain, places: Surroundings[], seconds: number): Thing[] {
+    this.terrain = terrain
     return [...places.flatMap((place) => this.locals(place, seconds)), ...this.travellers(now, seconds)]
   }
 

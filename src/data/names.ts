@@ -135,6 +135,12 @@ export const ORIGINS: string[] = [
 
 export const PLAGUES: string[] = ['the grey cough', 'the sweating', 'the spotted fever', 'the long sleep', 'the red thirst', 'the shaking']
 
+/** What a stranger can teach. Written to follow "learned". Fields feed more people, laws end quarrels. */
+export const IDEAS: Record<'fields' | 'laws', string[]> = {
+  fields: ['to rest a field every third year', 'to plough with two oxen', 'to graft apple trees', 'to keep bees', 'to dry fish in the wind', 'to spread seaweed on the barley'],
+  laws: ['to vote with pebbles', 'to write debts down', 'to let both sides finish speaking', 'to weigh things before arguing', 'to swear in front of witnesses'],
+}
+
 export interface Matter {
   name: string
   needs: 'river' | 'coast' | 'any'

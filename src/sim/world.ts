@@ -41,6 +41,8 @@ export interface Town {
   river: boolean
   /** People the fields can feed in a normal year. */
   capacity: number
+  /** How well they farm, which is 1 until someone teaches them better. */
+  craft: number
   pop: number
   /** Stored food, in person-years. */
   food: number
@@ -57,6 +59,8 @@ export interface Town {
   boomUntil: number
   /** The last year the god sent rain here. */
   rained: number
+  /** The last year the god shook the ground here. */
+  shaken: number
   gone: { year: number; event: number } | null
 }
 
@@ -278,14 +282,22 @@ export function siteScore(island: Island, site: { x: number; y: number }): numbe
   return around(island, site.x, site.y, 2).reduce((sum, t) => sum + t.fertile, 0)
 }
 
+/** What a town gets from the land around it. Worked out again whenever the land or their farming changes. */
+export function liveOff(island: Island, town: { x: number; y: number; craft: number }): Pick<Town, 'river' | 'capacity'> {
+  return {
+    river: around(island, town.x, town.y, 1).some((t) => t.river),
+    capacity: Math.round((120 + siteScore(island, town) * 45) * town.craft),
+  }
+}
+
 export function addTown(w: World, site: Tile, tribe: { id: number }, name: string, pop: number, foundedBy: number): Town {
   const town: Town = {
     id: w.towns.length,
     name,
     x: site.x,
     y: site.y,
-    river: around(w.island, site.x, site.y, 1).some((t) => t.river),
-    capacity: Math.round(120 + siteScore(w.island, site) * 45),
+    ...liveOff(w.island, { ...site, craft: 1 }),
+    craft: 1,
     pop,
     food: pop,
     tribe: tribe.id,
@@ -300,6 +312,7 @@ export function addTown(w: World, site: Tile, tribe: { id: number }, name: strin
     lastFamine: -99,
     boomUntil: 0,
     rained: -99,
+    shaken: -99,
     gone: null,
   }
   w.towns.push(town)

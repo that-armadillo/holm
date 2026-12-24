@@ -44,22 +44,42 @@ export const devotion = (tribe: Tribe): number => (tribe.temple && !tribe.defian
 
 const nearHome = (w: World, tribe: Tribe) => livingTowns(w).filter((t) => t.tribe === tribe.id)
 
+/** Whether an act reached one of this tribe's towns, for good or ill. */
+function hit(w: World, event: HistoryEvent, tribe: Tribe): boolean {
+  if (event.type === 'rain') return nearHome(w, tribe).some((t) => t.rained === w.year)
+  // Also a town that did not survive it.
+  if (event.type === 'quake') return w.towns.some((t) => t.tribe === tribe.id && t.shaken === w.year)
+  return event.tribe === tribe.id
+}
+
+/** What kind of story this tribe will make of an act. */
+function kindOf(w: World, event: HistoryEvent, tribe: Tribe): MythKind {
+  const ours = hit(w, event, tribe)
+  switch (event.type) {
+    case 'wildfire':
+      return 'woods'
+    case 'smite':
+      return ours ? 'fire' : 'justice'
+    case 'quake':
+      // One that hits nobody still shakes everybody.
+      return !ours && hit(w, event, otherTribe(w, tribe)) ? 'justice' : 'quake'
+    case 'stranger':
+      return event.key === 'sickness' || event.key === 'faith' ? event.key : 'idea'
+    default:
+      return event.key === 'again' ? (ours ? 'flood' : 'justice') : ours ? 'rain' : 'envy'
+  }
+}
+
 /** Everyone close enough to see an act has an opinion about it, and starts a story. */
-export function witness(w: World, event: HistoryEvent, at: { x: number; y: number }): void {
-  const hit = (tribe: Tribe) =>
-    event.type === 'rain' ? nearHome(w, tribe).some((t) => t.rained === w.year) : event.type === 'smite' && event.tribe === tribe.id
-  const harmful = event.type === 'smite' || event.key === 'again'
+export function witness(w: World, event: HistoryEvent, at: { x: number; y: number }, sight: number): void {
   // Decided for both before anything changes.
-  const seen = w.tribes.flatMap((tribe) => {
-    if (!nearHome(w, tribe).some((t) => distance(t, at) <= BELIEF.sight)) return []
-    const kind: MythKind =
-      event.type === 'wildfire' ? 'woods' : hit(tribe) ? (event.type === 'smite' ? 'fire' : harmful ? 'flood' : 'rain') : harmful ? 'justice' : 'envy'
-    return [{ tribe, kind }]
-  })
+  const seen = w.tribes
+    .filter((tribe) => nearHome(w, tribe).some((t) => distance(t, at) <= sight) || (event.type === 'quake' && hit(w, event, tribe)))
+    .map((tribe) => ({ tribe, kind: kindOf(w, event, tribe) }))
   for (const { tribe, kind } of seen) {
     const weight = REGARD[kind]
     add(weight > 0 ? tribe.favour : tribe.wrath, event.id, Math.abs(weight))
-    if (tribe.defiant && (kind === 'fire' || kind === 'flood')) {
+    if (tribe.defiant && (kind === 'fire' || kind === 'flood' || kind === 'quake')) {
       tribe.defiant = false
       record(w, 'humbled', { town: capitalOf(w, tribe), tribe, causes: [event.id] })
     }

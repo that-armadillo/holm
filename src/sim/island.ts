@@ -13,12 +13,17 @@ export interface Tile {
   flowsTo: { x: number; y: number } | null
   forest: boolean
   coast: boolean
-  /** 0 to 1. */
+  /** How good the ground is without a river, 0 to 1. */
+  soil: number
+  /** The same with the water that is near, 0 to 1. */
   fertile: number
 }
 
+/** Never changed in place: when the land moves there is a new island, so that every year can keep its own. */
 export interface Island {
   tiles: Tile[]
+  /** What has moved since the beginning. Two islands of one seed with the same shape are the same. */
+  shape: string
 }
 
 export function tileAt(island: Island, x: number, y: number): Tile | undefined {
@@ -50,21 +55,28 @@ export function createIsland(rng: Rng): Island {
       const ny = (y + 0.5) / HEIGHT - 0.5
       const falloff = 1 - Math.hypot(nx, ny) * 2.1
       const height = falloff * 0.75 + (noise(rng, 'height', x / 9, y / 6) - 0.5) * 0.9 + 0.08
-      tiles.push({ x, y, height, land: height > 0.12, river: false, flowsTo: null, forest: false, coast: false, fertile: 0 })
+      tiles.push({ x, y, height, land: height > 0.12, river: false, flowsTo: null, forest: false, coast: false, soil: 0, fertile: 0 })
     }
   }
-  const island: Island = { tiles }
+  const island: Island = { tiles, shape: '' }
   keepLargestLandmass(island)
   for (const t of tiles) t.coast = t.land && neighbours(island, t).some((n) => !n.land)
   carveRivers(rng, island)
   for (const t of tiles) {
     if (!t.land) continue
     const lowland = Math.max(0, 1 - Math.abs(t.height - 0.3) * 1.8)
-    const water = around(island, t.x, t.y, 1).some((n) => n.river) ? 0.35 : 0
-    t.fertile = Math.min(1, lowland * (0.25 + noise(rng, 'soil', t.x / 5, t.y / 5) * 0.6) + water)
+    t.soil = lowland * (0.25 + noise(rng, 'soil', t.x / 5, t.y / 5) * 0.6)
     t.forest = !t.river && !t.coast && t.height < 0.66 && noise(rng, 'forest', t.x / 5, t.y / 4) > 0.5
   }
+  water(island)
   return island
+}
+
+/** Land beside a river is better land. */
+function water(island: Island): void {
+  for (const t of island.tiles) {
+    if (t.land) t.fertile = Math.min(1, t.soil + (around(island, t.x, t.y, 1).some((n) => n.river) ? 0.35 : 0))
+  }
 }
 
 function neighbours(island: Island, t: Tile): Tile[] {
@@ -139,4 +151,78 @@ function carveRivers(rng: Rng, island: Island): void {
       t.flowsTo = next ? { x: next.x, y: next.y } : null
     }
   }
+}
+
+/** A river has to lose and find at least this many tiles, or nobody would notice. */
+const NOTICED = 3
+/** How far uphill a quake can push a river, in height. */
+const PUSHED = 0.08
+
+/**
+ * The same island after the river closest to `at` has left its bed and found
+ * another way to the sea, or into another river. Undefined if there is none in
+ * reach, or none that can get out. `taken` is where it cannot go.
+ */
+export function moveRiver(rng: Rng, island: Island, at: { x: number; y: number }, reach: number, taken: { x: number; y: number }[]): Island | undefined {
+  const next = (t: Tile) => t.flowsTo && tileAt(island, t.flowsTo.x, t.flowsTo.y)!
+  const rivers = island.tiles.filter((t) => t.river)
+  const breaks = rivers.filter((t) => distance(t, at) <= reach).sort((a, b) => distance(a, at) - distance(b, at))
+  for (const from of breaks) {
+    // The old bed dries up as far as the place where other water joins it.
+    const bed = new Set<Tile>()
+    for (let t = next(from); t?.river; t = next(t)) {
+      if (rivers.filter((r) => next(r) === t).length > 1) break
+      bed.add(t)
+    }
+    if (bed.size < NOTICED) continue
+    const upstream = new Set([from])
+    for (const r of rivers) {
+      const course: Tile[] = []
+      for (let t: Tile | null = r; t; t = next(t)) {
+        course.push(t)
+        if (t === from) for (const above of course) upstream.add(above)
+      }
+    }
+    const closed = (t: Tile) => bed.has(t) || upstream.has(t) || taken.some((o) => o.x === t.x && o.y === t.y)
+
+    // The easiest way out: short, and uphill only if it must be.
+    const cost = new Map([[from, 0]])
+    const cameFrom = new Map<Tile, Tile>()
+    const done = new Set<Tile>()
+    let end: Tile | undefined
+    while (!end) {
+      const open = [...cost.keys()].filter((t) => !done.has(t))
+      if (open.length === 0) break
+      const t = open.reduce((a, b) => (cost.get(b)! < cost.get(a)! ? b : a))
+      done.add(t)
+      if (t !== from && (!t.land || t.river)) {
+        end = t
+        break
+      }
+      for (const n of neighbours(island, t)) {
+        if (closed(n) || n.height > from.height + PUSHED) continue
+        const climb = Math.max(0, n.height - t.height) * 15
+        // Keeps away from the old bed, or the river would hardly have moved.
+        const beside = neighbours(island, n).some((o) => bed.has(o)) ? 2 : 0
+        const total = cost.get(t)! + 1 + climb + beside + rng.roll('new bed', n.x, n.y)
+        if (total >= (cost.get(n) ?? Infinity)) continue
+        cost.set(n, total)
+        cameFrom.set(n, t)
+      }
+    }
+    if (!end) continue
+    const course = [end]
+    while (course[0] !== from) course.unshift(cameFrom.get(course[0]!)!)
+    if (course.length - 2 < NOTICED) continue
+
+    const moved: Island = { tiles: island.tiles.map((t) => ({ ...t })), shape: `${island.shape}/${course.map((t) => `${t.x}.${t.y}`).join('-')}` }
+    for (const t of bed) Object.assign(tileAt(moved, t.x, t.y)!, { river: false, flowsTo: null })
+    course.slice(0, -1).forEach((t, i) => {
+      const { x, y } = course[i + 1]!
+      Object.assign(tileAt(moved, t.x, t.y)!, { river: true, flowsTo: { x, y }, forest: false })
+    })
+    water(moved)
+    return moved
+  }
+  return undefined
 }

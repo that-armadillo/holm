@@ -171,6 +171,7 @@ function rewrite(next: Intervention[]): void {
   acts = next
   history = createHistory(seed, acts)
   painter.follow(history)
+  setTimeout(() => painter.prepare(), 200)
   const lost = history.world.outcomes.find((o) => o.event === null && had.has(o.act))
   if (lost) say(`Your ${lost.act.power} in ${lost.act.year} no longer happens: ${lost.refused === 'belief' ? 'too little belief by then' : 'nothing is there now'}.`)
 
@@ -190,7 +191,7 @@ function act(at: { x: number; y: number }): void {
   const done: Intervention = { power, year: year + 1, x: at.x, y: at.y }
   const outcome = createHistory(seed, [...acts, done]).world.outcomes.find((o) => o.act === done)!
   if (outcome.event === null) {
-    say(outcome.refused === 'belief' ? 'Too few people believe in you for that.' : power === 'rain' ? 'Nobody lives there to be rained on.' : 'There is no town or forest there to strike.')
+    say(outcome.refused === 'belief' ? 'Too few people believe in you for that.' : POWERS[power].nothing)
     return
   }
   aim(null)
@@ -248,7 +249,7 @@ function showMyths(): void {
   if (known.length === 0) {
     const none = history.world.outcomes.some((o) => o.event !== null && o.act.year <= year)
       ? 'Those who saw it are still alive, so nobody has made a story of it yet. Give them a generation.'
-      : 'Nobody tells stories about you yet. Strike something, or send rain, and let the years pass.'
+      : 'Nobody tells stories about you yet. Use one of your powers, and let the years pass.'
     find('#myths').replaceChildren(make('p', 'about', none))
     return
   }

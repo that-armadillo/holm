@@ -81,26 +81,41 @@ Jonas has tried steps 1 and 2 and likes both. He asked for names that are easier
 - Scrolling on a phone hides the address bar, which fires `resize`. So `fit()` must not reset anything the reader has opened or scrolled to.
 - On a phone `#reading` is at least a screen tall, so changing tabs never moves the page. On a wide screen each tab remembers its own scroll position.
 
+## Built: step 3c, first half, the quake and the stranger (2026-12-24)
+Jonas has not tried this yet.
+
+**Quake** (45 belief, `quake` in `rules.ts`)
+- Shakes every town within 6 tiles: deaths, lost food, fallen walls and wonders. A town within 2 tiles of the middle falls and becomes a ruin, unless it is a capital.
+- The nearest river may find a new way to the sea (`moveRiver` in `island.ts`). It goes around towns and hardly uphill, so many quakes move nothing.
+- Towns get their `river` and `capacity` again (`liveOff` in `world.ts`). Losing the river can bring famine. If it went to a town of the other tribe, that is a grudge and can be a war.
+
+**Stranger** (20 belief, `stranger` in `rules.ts`)
+- Brings an idea (45%), a faith (30%) or a sickness (25%). The page does not say which beforehand.
+- An idea is better fields (that town feeds more people for good) or a law (old quarrels are put away). The list is `IDEAS` in `names.ts`.
+- A faith makes the tribe like the god, and usually leads to a temple. A sickness is the plague that was there already (`infect`).
+- Only the town that is visited notices, so only that tribe tells a story about it.
+
+**Myths:** four new kinds: quake, idea, faith and sickness. A quake that only hits the other tribe is `justice`.
+
+**Land that differs by year**
+- An `Island` is never changed in place. A change makes a new one and puts it in `w.island`, and every `Snapshot` keeps the island of its year.
+- `island.shape` names what has moved. `Painter` keeps one `Terrain` for each shape, so scrubbing back shows the old river.
+- Histories without the new powers are the same as before.
+
 ## Working with Jonas
 - He tries everything on his phone, in portrait. Check that size first, touch and scrolling included.
 - Vercel builds a preview for every pull request and puts `main` live. Give him the preview link, and merge when he says so.
 
-## Next: step 3c, the other powers
-Jonas has tried 3a and 3b, likes both, and wants this in a new session. The plan has them as:
-
+## Next: step 3c, second half, raise and lower land
 | Power | Effect |
 |---|---|
-| Quake | Ruins towns, can change a river |
 | Raise / lower land | Makes land bridges, islands, barriers |
-| Send a stranger | Brings an idea, a disease or a new faith |
 
 What to know before starting:
-- **A power** is an entry in `powers.ts`, a branch in `intervene` (`rules.ts`), an event with words in `events.ts`, and something to see in `draw.ts`. The page makes the button by itself. A fourth and fifth button need room on a phone.
-- **Myths:** `witness` in `faith.ts` turns an act into a kind of myth, and only knows rain and lightning. Each new power needs a kind in `myths.ts` with two figures, and a `REGARD`.
-- **Land that changes is the hard part.** `island.tiles` never changes now. `Painter` makes the terrain once, `follow` keeps it, and the ground pictures are cached. Raising land, lowering land and moving a river need the island as it was in each year, or scrubbing back will show the wrong coast. `burnt` in `world.ts` shows one way: a list of changes with years.
-- `createIsland` works out rivers, coast and fertile soil once. After a change they have to be worked out again, along with each town's `river` and `capacity`.
+- **A power** is an entry in `powers.ts`, a function in `ACTS` (`rules.ts`), an event with words in `events.ts`, a case in `kindOf` (`faith.ts`), a myth kind with two figures and a `REGARD` in `myths.ts`, and something to see in `draw.ts`. The page makes the button by itself. On a phone the powers fill two rows, with room for one more button.
+- **Changing the coast:** make a new `Island` like `moveRiver` does, with a longer `shape`. `land`, `coast`, `soil`, `forest` and the rivers have to be worked out again, then `water` and `liveOff`.
+- The waves in `Painter` are placed once, on the first island. They need to follow the coast.
 - A town can lose its land. Decide what happens to it, also when it is a capital, which is never abandoned now.
 - `distance` goes straight across water, so a land bridge or a channel means nothing to the tribes yet.
-- The stranger touches no land and is the easiest. If 3c is too much for one session, do the stranger and the quake first, and the land after.
 
 Then **3d:** share codes with a rules version, and the shelf of saved worlds.

@@ -277,9 +277,10 @@ meter::-moz-meter-bar {
   background: var(--yours);
 }
 
-/* As tall as the buttons beside it, so nothing moves when opinions change. */
+/* Always this big, so nothing moves when opinions change. */
 #regard {
-  order: 1;
+  order: 3;
+  flex: 0 0 11rem;
   display: grid;
   align-content: center;
   height: 2.4rem;
@@ -321,7 +322,7 @@ meter::-moz-meter-bar {
 /* Always two lines tall, so nothing jumps when there is something to say. */
 #telling {
   position: relative;
-  flex-basis: 100%;
+  flex: 1 1 60%;
 }
 
 #word {
@@ -738,6 +739,24 @@ h2:focus {
 @container (max-width: 610px) {
   #regard {
     order: 0;
+    flex: none;
+  }
+
+  #telling {
+    flex-basis: 100%;
+  }
+
+  /* The powers and Undo fill the rows together. */
+  #powers {
+    display: contents;
+  }
+
+  #god {
+    column-gap: 0.5rem;
+  }
+
+  #god button:not(#more) {
+    padding-inline: 0.5rem;
   }
 
   /* Leaves room beside it for what people think of you. */
