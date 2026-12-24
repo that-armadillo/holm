@@ -1,11 +1,16 @@
+import { ASIDES, type Aside } from '../data/asides.ts'
 import { EVENTS, type EventType } from '../data/events.ts'
-import { eventOf, fill, nameOf, NUMBERS, type HistoryEvent, type World } from '../sim/world.ts'
+import type { NameStyle } from '../data/names.ts'
+import { ODDITIES, TALES } from '../data/oddities.ts'
+import { eventOf, fill, nameOf, NUMBERS, type HistoryEvent, type Vars, type World } from '../sim/world.ts'
 
 export interface Entry {
   event: HistoryEvent
   text: string
   /** The wording that was chosen, so that the event can be told again elsewhere. */
   template: string
+  /** A sentence that belongs after it, wherever it is told, or nothing. */
+  aside: string
 }
 
 export interface Chapter {
@@ -34,6 +39,8 @@ export function lookBack(event: HistoryEvent, now: number, ...seenFrom: (string 
 class Wordings {
   private readonly used = new Map<string, number>()
   private told = 0
+  /** Whether the last one chosen had been used before. */
+  again = false
 
   /** A fresh template if there is one, else the plain one that has gone unused the longest. */
   choose(vivid: string[], plain: string[] | undefined, start: number): string {
@@ -41,6 +48,7 @@ class Wordings {
     const options = plain && vivid.every((t) => this.used.has(t)) ? plain : vivid
     const rotated = options.map((_, i) => options[(start + i) % options.length]!)
     const stalest = rotated.reduce((a, b) => ((this.used.get(b) ?? 0) < (this.used.get(a) ?? 0) ? b : a))
+    this.again = this.used.has(stalest)
     this.used.set(stalest, this.told)
     return stalest
   }
@@ -62,6 +70,17 @@ export class Reader {
     return before !== undefined && this.lines - before <= 3
   }
 }
+
+/** Somebody of this people whom no event names around that time, so that nobody is mistaken for them. */
+function someone(w: World, style: NameStyle, year: number, ...key: (string | number)[]): string {
+  const known = new Set(w.events.flatMap((e) => (Math.abs(e.year - year) <= 60 ? Object.values(e.vars) : [])))
+  const free = style.people.filter((name) => !known.has(name))
+  const names = free.length > 1 ? free : style.people
+  return names.reduce((a, b) => (w.rng.roll('someone', ...key, b) > w.rng.roll('someone', ...key, a) ? b : a))
+}
+
+/** Who spoke for the town in this prayer. The simulation does not say, since it counts people and does not name them. */
+export const askerOf = (w: World, prayer: HistoryEvent): string => someone(w, w.tribes[prayer.tribe!]!.style, prayer.year, 'prayer', prayer.id)
 
 const after = (gap: number, name: string) =>
   gap === 0 ? `soon after ${name}` : gap === 1 ? `the year after ${name}` : `${gap <= 12 ? NUMBERS[gap] : gap} years after ${name}`
@@ -94,10 +113,12 @@ export function say(w: World, event: HistoryEvent, template: string, reader: Rea
     reader.justNamed(cause.id) ? nameOf(cause, event.vars.town, event.vars.from) : lookBack(cause, event.year, event.vars.town, event.vars.from)
   const gap = first ? event.year - first.year : 0
   const name = first && nameOf(first, event.vars.town, event.vars.from)
+  const prayer = event.type === 'prayer' ? event : first?.type === 'prayer' ? first : undefined
   const wallCause = second?.type === 'walls' ? eventOf(w, second.causes[0]!) : undefined
   return sentences(
     fill(template, {
       ...event.vars,
+      ...(prayer && uses('asker') && { asker: askerOf(w, prayer) }),
       ...(first && uses('cause') && { cause: mention(first) }),
       ...(first && { what: name!, since: gap, after: after(gap, name!), memory: grievance(gap, name!) }),
       ...(second && uses('sin') && { sin: mention(second) }),
@@ -131,6 +152,91 @@ export function worthTelling(w: World): HistoryEvent[] {
   return w.events.filter((e) => kept.has(e.id))
 }
 
+const NTH = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth']
+
+/** What there is to say about an event because of what came before it, the most telling first. */
+function asidesFor(w: World, event: HistoryEvent): { fits: Aside[]; vars: Vars } {
+  const { type, town } = event
+  const everywhere = type === 'feud' || type === 'ruler'
+  const before = w.events.filter((e) => e.id < event.id && e.type === type && (everywhere ? type === 'feud' || e.tribe === event.tribe : e.town === town))
+  const peace = type === 'feud' ? w.events.findLast((e) => e.id < event.id && e.type === 'peace') : undefined
+  const last = peace ?? before.at(-1)
+  const count = before.length + 1
+  const since = last ? event.year - last.year : 0
+  const age = town === null ? 0 : event.year - w.towns[town]!.founded
+  const reign = Number(event.vars.reign ?? NaN)
+  const fits: [Aside, boolean][] = [
+    ['raidSoon', type === 'raid' && count > 1 && since > 1 && since <= 5],
+    ['raidAgain', type === 'raid' && count >= 3],
+    ['raidFirst', type === 'raid' && count === 1 && age >= 40],
+    ['famineAgain', type === 'famine' && count >= 3],
+    ['famineFirst', type === 'famine' && count === 1 && age >= 60],
+    ['plagueAgain', type === 'plague' && count >= 3],
+    ['floodAgain', type === 'flood' && count >= 3],
+    ['warSoon', peace !== undefined && since > 1 && since <= 6],
+    ['warLate', peace !== undefined && since >= 40],
+    ['warAgain', type === 'feud' && count >= 3],
+    ['rulerLong', type === 'ruler' && reign >= 40],
+    ['rulerShort', type === 'ruler' && reign <= 4],
+    ['settleMany', type === 'settle' && before.length === 0 && w.events.filter((e) => e.type === 'settle' && e.tribe === event.tribe && e.id <= event.id).length === 6],
+    ['repelledAgain', type === 'repelled' && count >= 3],
+    ['disputeAgain', type === 'dispute' && count >= 3],
+  ]
+  return {
+    fits: fits.flatMap(([aside, fit]) => (fit ? aside : [])),
+    // Floods are counted out loud, the others are put in order.
+    vars: { ...event.vars, since, age, nth: type === 'flood' ? count : (NTH[count] ?? `${count}th`) },
+  }
+}
+
+/** Years without news are quiet from this many on. */
+const QUIET = 8
+/** Parts of one tale are at least this far apart. */
+const LATER = 20
+
+/** Small things to fill the quiet years, as if they were events. They are not in the world, and nothing can come of them. */
+function oddities(w: World, events: HistoryEvent[]): Entry[] {
+  const shuffled = <T,>(items: T[], what: string) => items.toSorted((a, b) => w.rng.roll(what, items.indexOf(a)) - w.rng.roll(what, items.indexOf(b)))
+  // Every third one is the beginning of a tale.
+  const tales = shuffled(TALES, 'tale')
+  const queue = shuffled(ODDITIES, 'oddity').flatMap((one, i) => (i % 3 === 1 && tales.length > 0 ? [tales.pop()!, [one]] : [[one]]))
+  const going: { parts: typeof ODDITIES; year: number; town: number; who: string; other: string }[] = []
+  const found: Entry[] = []
+
+  const years = [...events.map((e) => e.year), w.year]
+  for (const [i, from] of years.entries()) {
+    const gap = (years[i + 1] ?? from) - from
+    if (gap < QUIET) continue
+    const year = from + (gap >> 1)
+    const towns = w.towns.filter((t) => t.founded < from && (!t.gone || t.gone.year > year))
+    let one = going.find((g) => g.parts.length > 0 && year - g.year >= LATER && towns.some((t) => t.id === g.town))
+    if (!one) {
+      const parts = queue.shift()
+      if (!parts || towns.length === 0) continue
+      const town = towns.reduce((a, b) => (w.rng.roll('odd town', year, b.id) > w.rng.roll('odd town', year, a.id) ? b : a))
+      const { style } = w.tribes[town.origin]!
+      const who = someone(w, style, year, 'who', year)
+      const other = someone(w, { ...style, people: style.people.filter((name) => name !== who) }, year, 'other', year)
+      one = { parts: [...parts], year, town: town.id, who, other }
+      going.push(one)
+    }
+    const { odd, text: template } = one.parts.shift()!
+    const town = w.towns[one.town]!
+    const event: HistoryEvent = {
+      id: -1 - found.length,
+      year,
+      type: 'oddity',
+      causes: [],
+      town: town.id,
+      tribe: town.origin,
+      vars: { town: town.name, who: one.who, other: one.other, since: year - one.year, odd },
+    }
+    one.year = year
+    found.push({ event, template, aside: '', text: say(w, event, template, new Reader()) })
+  }
+  return found
+}
+
 const SHORTEST_CHAPTER = 40
 const LONGEST_CHAPTER = 110
 
@@ -155,8 +261,21 @@ export function tell(w: World): Chapter[] {
     return soon.find((e) => EVENTS[e.type].weight === 3) ?? deadliest ?? open[0]
   }
 
+  const asides = new Set<string>()
+  /** After a wording that has been used before, or now and then. */
+  const asideTo = (event: HistoryEvent, text: string, again: boolean): string => {
+    if (text.length > 190 || (!again && w.rng.roll('aside', event.year, event.type) > 0.35)) return ''
+    const { fits, vars } = asidesFor(w, event)
+    const words = fits.flatMap((aside) => ASIDES[aside] as string[]).find((each) => !asides.has(each))
+    if (!words) return ''
+    asides.add(words)
+    return ` ${sentences(fill(words, vars))}`
+  }
+
+  const quiet = oddities(w, events)
   let opening = nextOpening(1)
   for (const event of events) {
+    while (quiet.length > 0 && quiet[0]!.event.year < event.year) chapters.at(-1)!.entries.push(quiet.shift()!)
     if (event === opening) {
       const title = titleOf(event)!
       titles.add(title)
@@ -165,8 +284,11 @@ export function tell(w: World): Chapter[] {
       opening = nextOpening(event.year)
     }
     const template = chooseWords(w, event, wordings)
-    chapters.at(-1)!.entries.push({ event, template, text: say(w, event, template, reader) })
+    const text = say(w, event, template, reader)
+    const aside = asideTo(event, text, wordings.again)
+    chapters.at(-1)!.entries.push({ event, template, aside, text: text + aside })
   }
+  chapters.at(-1)!.entries.push(...quiet)
   return chapters
 }
 

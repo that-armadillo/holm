@@ -77,6 +77,8 @@ export interface History {
   touched: Set<number>
   /** The years in which a war or a disaster begins. */
   moments: Set<number>
+  /** What the years stop for, so that it can be read in peace. */
+  stops: Map<number, Line[]>
 }
 
 /** What nobody should miss while the years go by. */
@@ -84,13 +86,37 @@ const MOMENTS: ReadonlySet<EventType> = new Set<EventType>(['feud', 'eruption', 
 /** Hunger and sickness come often, so they only count when this share of everyone dies. */
 const GREAT = 0.1
 
+function isGreat(e: HistoryEvent, snapshots: Snapshot[]): boolean {
+  if (e.type !== 'plague' && e.type !== 'famine') return false
+  const people = snapshots[e.year - 2]!.towns.reduce((sum, t) => sum + t.pop, 0)
+  return Number(e.vars.dead) >= people * GREAT
+}
+
 function momentsOf(w: World, snapshots: Snapshot[]): Set<number> {
-  const great = (e: HistoryEvent) => {
-    if (e.type !== 'plague' && e.type !== 'famine') return false
-    const people = snapshots[e.year - 2]!.towns.reduce((sum, t) => sum + t.pop, 0)
-    return Number(e.vars.dead) >= people * GREAT
+  return new Set(w.events.filter((e) => MOMENTS.has(e.type) || isGreat(e, snapshots)).map((e) => e.year))
+}
+
+/** The years always stop for these, and for what the god did. */
+const STOPS: ReadonlySet<EventType> = new Set<EventType>(['meeting', 'feud', 'peace', 'eruption', 'prayer', 'defiance', 'heresy'])
+/** For these only if they have not just stopped for something else. */
+const MILESTONES: ReadonlySet<EventType> = new Set<EventType>(['conquest', 'wonder', 'wonderlost', 'revolt', 'split', 'depose', 'exile', 'temple', 'abandon'])
+const JUST = 6
+
+function stopsOf(w: World, snapshots: Snapshot[], lines: Line[]): History['stops'] {
+  const deeds = new Set(w.outcomes.map(({ event }) => event))
+  // The version in which somebody gets a name is the one worth stopping for.
+  const named = new Set(w.tribes.flatMap((tribe) => tribe.myths.flatMap(({ told }) => told[1] ?? [])))
+  const stops: History['stops'] = new Map()
+  let last = -JUST
+  for (const line of lines) {
+    const { id, type, year } = line.event
+    const must = STOPS.has(type) || deeds.has(id) || isGreat(line.event, snapshots)
+    const may = (MILESTONES.has(type) || named.has(id)) && (year - last >= JUST || year === last)
+    if (year === 1 || (!must && !may)) continue
+    stops.set(year, [...(stops.get(year) ?? []), line])
+    last = year
   }
-  return new Set(w.events.filter((e) => MOMENTS.has(e.type) || great(e)).map((e) => e.year))
+  return stops
 }
 
 /** What towns are asking for at the end of this year. */
@@ -148,7 +174,7 @@ function placesOf(w: World, lines: Entry[]): Place[] {
     const reader = new Reader()
     place.story = lines
       .filter(({ event }) => (event.town !== null && ids.has(event.town)) || mentions(event, place.name))
-      .map(({ event, template }) => ({ event, template, text: say(w, event, template, reader) }))
+      .map(({ event, template, aside }) => ({ event, template, aside, text: say(w, event, template, reader) + aside }))
   }
   return [...places.values()]
 }
@@ -177,14 +203,16 @@ export function createHistory(seed: string, acts: Intervention[] = []): History 
     myths: mythsOf(world, lines),
     touched: consequences(world, ...world.outcomes.flatMap(({ event }) => event ?? [])),
     moments: momentsOf(world, snapshots),
+    stops: stopsOf(world, snapshots, lines),
   }
 }
 
-/** Every name in the world, and which of the two peoples it belongs to. */
-export function peoplesOf(w: World): Map<string, number> {
-  const found = new Map<string, number>()
-  w.tribes.forEach((tribe, i) => {
-    for (const name of [tribe.name.replace(/^the /, ''), ...tribe.style.people, ...tribe.style.towns]) found.set(name, i)
+/** Every name in the world, which of the two peoples it belongs to, and whether it is a town. */
+export function namesOf(w: World): Map<string, { people: number; town: boolean }> {
+  const found = new Map<string, { people: number; town: boolean }>()
+  w.tribes.forEach(({ name, style }, people) => {
+    for (const each of [name.replace(/^the /, ''), ...style.people]) found.set(each, { people, town: false })
+    for (const each of style.towns) found.set(each, { people, town: true })
   })
   return found
 }

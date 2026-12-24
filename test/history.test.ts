@@ -479,4 +479,38 @@ describe('the chronicle', () => {
       }
     }
   }, 20_000)
+
+  it('seldom uses the same words twice, even late', () => {
+    const late = worlds.flatMap((w) => {
+      const told = new Set<string>()
+      return tell(w).flatMap(({ entries }) => entries).flatMap(({ event, template }) => {
+        const again = told.has(template)
+        told.add(template)
+        return event.year > 300 ? [again] : []
+      })
+    })
+    expect(late.filter(Boolean).length / late.length).toBeLessThan(0.25)
+  })
+
+  it('fills quiet years with small things, each told once, where people live', () => {
+    for (const w of worlds) {
+      const before = w.events.length
+      const odd = tell(w).flatMap(({ entries }) => entries).filter(({ event }) => event.type === 'oddity')
+      expect(w.events.length).toBe(before)
+      expect(odd.length).toBeGreaterThan(5)
+      expect(new Set(odd.map(({ template }) => template)).size).toBe(odd.length)
+      for (const { event } of odd) {
+        const town = w.towns[event.town!]!
+        expect(town.founded).toBeLessThan(event.year)
+        expect(town.gone?.year ?? Infinity).toBeGreaterThan(event.year)
+      }
+    }
+  })
+
+  it('keeps its years in order', () => {
+    for (const w of worlds) {
+      const years = tell(w).flatMap(({ entries }) => entries.map(({ event }) => event.year))
+      expect(years).toEqual(years.toSorted((a, b) => a - b))
+    }
+  })
 })
