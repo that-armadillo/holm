@@ -15,6 +15,7 @@ const FAR = {
   fire2: ['..o.', 'o.oo', 'ooyo', 'oyyy'],
   charred: ['.d.', '.dS', '.d.'],
   grave: ['.k.', 'kkk', '.k.', '.k.'],
+  stranger: ['.l...', 'lhl.y', 'lllp.', 'lllp.', 'l.lp.'],
 }
 
 /** How much finer the island is drawn from close by. */
@@ -73,6 +74,23 @@ const NEAR = {
     '.wwwwwwwdddddwwwWWWW.',
     '.wwwwwwwdddddwwwWWWW.',
     '.SSSSSSSdddddSSSSSSS.',
+  ],
+  stranger: [
+    '....ll......',
+    '...llll.....',
+    '..lllhh...y.',
+    '..lllhh..yyy',
+    '..llll.p..y.',
+    '.llllllp....',
+    '.lllllhp....',
+    'pplllllp....',
+    'ppllllLp....',
+    '.llllll.p...',
+    '.lllllL.p...',
+    '.llllll.p...',
+    'lllllll.p...',
+    '..l..l..p...',
+    '..l..l..p...',
   ],
   // People face right. They are only drawn from close by.
   stand: ['.tt.', '.hh.', 'cccc', 'cccc', '.cc.', '.ll.', '.ll.'],
@@ -153,6 +171,7 @@ const COLOURS: Record<string, string> = {
   t: '#5a3a2e',
   h: '#f6cda4',
   l: '#3a2a3a',
+  L: '#5a4460',
   n: '#8d7562',
 }
 

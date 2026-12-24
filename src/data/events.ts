@@ -92,6 +92,7 @@ const defs = {
     effects: { pride: 0.5 },
     text: {
       smite: ['{founder} would not sleep another night in {from} after {cause}. A third of the town felt the same. They founded {town}, and kept the roofs low.'],
+      quake: ['{founder} said that the ground in {from} could not be trusted after {cause}, and went to find some that could. {town} was founded on rock, and everyone jumped on it first.'],
       plain: [
         '{after}, {founder} led settlers out of {from} and founded {town}.',
         '{town} was founded by {founder} and some forty others from {from}.',
@@ -190,6 +191,8 @@ const defs = {
       ],
       flood: ['The barns had stood in water since {cause}, and the grain sprouted in the sacks. {dead} starved in {places}.'],
       smite: ['The winter stores had burned with everything else. Because of {cause}, {dead} people starved in {places}. Some of them had thanked the sky for missing them.'],
+      quake: ['The barns of {places} had folded up like hats in {cause}. What was under them could not be dug out before the frost. {dead} starved.'],
+      river: ['The fields of {places} had been planted beside a river, and since {cause} there was no river. {dead} starved, within sight of the stones it used to run over.'],
       migrate: ['{town} had opened its doors after {cause}, and there was not enough for guests and family both. {dead} died.'],
       boom: ['The good years ended, as they do. {town} had fed itself on {cause} and built houses to match. Now {dead} starved.'],
       any: ['{town} had been growing ever since {cause}, and its fields had not. One poor harvest was enough. {dead} died.'],
@@ -214,6 +217,11 @@ const defs = {
       repelled: ['{town} had won, and left the enemy lying where they fell. {plague} followed {cause}. {dead} died in {places}, more than the battle had killed.'],
       conquest: ['An army is a good way to move a fever. {plague} came to {town} with {cause}, and killed {dead} in {places} without asking whose side they were on.'],
       flood: ['The water had gone down, but the wells were never right after {cause}. {plague} took {dead} in {places}.'],
+      stranger: [
+        'It began in the house where the stranger had slept. Then it was the house next door. After {cause}, {plague} took {dead} in {places}.',
+        'The stranger had been cheerful and rather pale. After {cause}, {plague} was in {places}, and {dead} died. The blanket was burned, much too late.',
+      ],
+      quake: ['The wells ran brown after {cause}, and people drank from them because there was nothing else. {plague} took {dead} in {places}.'],
       plain: [
         '{plague} came to {places} and took {dead}. People traced it to {cause}.',
         '{dead} died of {plague} in {places}. It began with {cause}.',
@@ -280,6 +288,10 @@ const defs = {
         '{town} was abandoned after {age} years because of {cause}. The last {number} went to {to}.',
       ],
       razed: ['{tribe} left nothing standing in {town}. It was settled business from {cause}, they said. Those who got away did not go back.'],
+      quake: [
+        'There was nothing left of {town} to repair after {cause}. The {number} who had dug themselves out walked to {to}. One of them had saved a door key, and kept it.',
+        '{town} had stood for {age} years, and fell in the time it takes to drop a cup. After {cause}, {number} people came to {to} with dust in their hair and asked to sit outdoors.',
+      ],
       any: [
         'By the end there were {number} people in {town}. They put out their fires and left for {to}. {cause} had finished the place, and everyone but these had admitted it sooner.',
         '{town} was given up, {age} years after it was founded. There had been too few hands since {cause}. The last {number} carried the door of the hall to {to} and hung it there.',
@@ -364,6 +376,7 @@ const defs = {
     chapter: 'The War over {over}',
     text: {
       smite: ['Someone had to be to blame for {cause}, and the sky was out of reach. {ruler} said that {foe} had called it down, and led {tribe} to war.'],
+      river: ['{tribe} had lost a river, and {foe} were washing their feet in it. {ruler} said that {cause} was theft, whoever had done it, and went to war to get the water back.'],
       plain: [
         '{ruler} led {tribe} to war against {foe}. The reason was {cause}.',
         'There was war again. {tribe} began it, under {ruler}, because of {cause}.',
@@ -482,6 +495,7 @@ const defs = {
         '{foe} had wept for {captive} since {cause}. Now {captive} came back at the head of an embassy, dressed like the enemy, and asked for a chair. By evening there was peace at {town}. {term}.',
         'Both armies were drawn up at {town} when {captive}, taken in {cause}, sat down in the grass between them and began to eat lunch. Nobody wanted to be first to step over {captive}, so they made peace instead. {term}.',
       ],
+      quake: ['It is hard to hold a grudge and a wall at the same time. After {cause}, {ruler} and {foeRuler} met at {town}, in the open, well away from the houses, and made peace. {term}.'],
       plague: ['There were too few left to fight. After {cause}, {ruler} and {foeRuler} met at {town}, stood well apart, and made peace. {term}.'],
       famine: ['Nobody can march on an empty stomach. Because of {cause}, {tribe} and {foe} made peace at {town}. {term}.'],
       ruler: [
@@ -568,6 +582,7 @@ const defs = {
       plague: ['{cause} did not stop at the door of the hall. {old} died of it. {ruler}, {relation}, took over {tribe}, {title} {trait}.'],
       repelled: ['{old} had marched with the rest, and did not come back from {cause}. {ruler}, {relation}, now led {tribe}, {title} {trait}.'],
       smite: ['{old} had been standing in the open when it happened. After {cause} there was very little to bury. {ruler}, {relation}, took over, {title} {trait}. {ruler} stayed indoors when it rained.'],
+      quake: ['{old} went back in for the good chair during {cause}. {ruler}, {relation}, now led {tribe}, {title} {trait}. The chair was not damaged.'],
       flood: ['{old} drowned in {cause}, going back for the tithe book. {ruler}, {relation}, now led {tribe}, {title} {trait}.'],
     },
   },
@@ -644,6 +659,7 @@ const defs = {
     text: {
       smite: ['{cause} came down on {work}. It had stood at {town} for {age} years. {tribe} searched the rubble for a reason.'],
       flood: ['{work}, {age} years old, went down in {cause}. For years afterwards the carved stones of {town} turned up in fishing nets.'],
+      quake: ['{work} had stood at {town} for {age} years, and it was said that nothing could move it. {cause} moved it, mostly downwards.'],
       any: ['In {cause}, {tribe} pulled down {work}, the pride of {town} for {age} years. It took them two days. {foe} wept more for it than for the dead.'],
     },
   },
@@ -715,6 +731,77 @@ const defs = {
         'The people of {town} had given thanks for the rain. Now it came back, to the same fields, and did not stop. They gave thanks more quietly, and then not at all.',
       ],
       'again:plain': ['The rain came back to {town} before the ground had dried.'],
+    },
+  },
+  quake: {
+    ref: 'the earthquake[ at {town}]',
+    weight: 3,
+    effects: { unrest: 2, weariness: 2 },
+    chapter: 'The Shaking of {town}',
+    text: {
+      falls: [
+        'The birds went quiet first. Then the ground under {town} moved like a horse getting up, and the town came down. {dead} died in {places}.',
+        'It was over before anyone had the word for it. {town} fell flat, and the dust stood over it until evening. {dead} died in {places}.',
+      ],
+      'falls:plain': ['The ground shook again, and {town} came down. {dead} died in {places}.'],
+      stands: [
+        'Every cup in {town} walked to the edge of its shelf and jumped. The walls followed. {dead} died in {places}, and the rest slept in the fields until winter made them stop.',
+        'The ground shook for as long as it takes to say a prayer, and in {town} they had time to say it twice. {dead} died in {places}. No wall was left standing that could keep anybody out.',
+      ],
+      'stands:plain': ['The ground shook under {places}. {dead} died, and the walls came down.'],
+      far: [
+        'The hills shook, a long way from anyone. In {town} the soup went round in the bowls by itself, and people watched it and did not say anything.',
+      ],
+      'far:plain': ['The ground shook in the hills, far from {town}.'],
+    },
+  },
+  river: {
+    ref: 'the moving of the river[ at {town}]',
+    weight: 2,
+    text: {
+      taken: [
+        'In the morning there was no river at {town}, only wet stones and some surprised fish. It had gone to {foeTown}. {tribe} walked over to ask for it back, and {foe} said that they had not touched it.',
+      ],
+      'taken:plain': ['After {cause} the river left {town} and ran past {foeTown} instead. {tribe} called it theft.'],
+      lost: [
+        'After {cause} the river found another way to the sea, one that did not pass {places}. The bridge was kept, for the look of it.',
+        'The river had always been there, so nobody in {town} had thought to be grateful for it. After {cause} it was gone from {places}.',
+      ],
+      'lost:plain': ['The river left {places} after {cause}.'],
+      found: [
+        'After {cause} a river came down through the fields of {places} and stayed. It took two sheds and a pig, and the barley has been better ever since.',
+      ],
+      'found:plain': ['After {cause} the river ran past {places}.'],
+      far: [
+        'After {cause} the river ran a different way to the sea. Nobody lived on either bank, so it was some years before anyone was lost because of it.',
+      ],
+      'far:plain': ['The river changed its bed after {cause}, a long way from anyone.'],
+    },
+  },
+  stranger: {
+    ref: 'the coming of the stranger[ to {town}]',
+    weight: 3,
+    text: {
+      fields: [
+        'A stranger came to {town} with no boat and no luggage, watched the farmers for a day and could not bear it. That is how {tribe} learned {idea}. By harvest the barns were too small.',
+        'Someone nobody knew sat down at a table in {town}, ate well, and paid for it with advice. The advice was {idea}. It worked, which annoyed the older farmers.',
+      ],
+      'fields:plain': ['A stranger came to {town} and taught {tribe} {idea}. The fields there gave more after that.'],
+      laws: [
+        'A stranger stopped in {town} to ask the way and got two answers and a fight. Before leaving, the stranger taught {tribe} {idea}. Quarrels became shorter, and much duller to watch.',
+        'There was an argument in {town} about a goat. A stranger listened to all of it, and then showed them how to do better. {tribe} learned {idea}. The goat was let go.',
+      ],
+      'laws:plain': ['A stranger came to {town} and taught {tribe} {idea}. Old quarrels were put away.'],
+      faith: [
+        'A stranger stood on a barrel in {town} and said that somebody up there was watching, and meant well. {tribe} had often wondered about that. Several people looked up and waved.',
+        'A stranger came to {town} and asked who they thought had been doing all this. {tribe} had no good answer. The stranger had one, and stayed three weeks to explain it.',
+      ],
+      'faith:plain': ['A stranger came to {town} and told {tribe} that whoever was up there meant well. Many of them believed it.'],
+      sickness: [
+        'A stranger came to {town} in the rain and was given soup, a blanket and the bed by the fire. The stranger thanked everyone, and coughed.',
+        'A stranger shook hands with everybody in {town}, which was thought charming at the time.',
+      ],
+      'sickness:plain': ['A stranger came to {town}, already ill.'],
     },
   },
   myth: {

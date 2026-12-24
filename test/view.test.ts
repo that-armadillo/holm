@@ -24,6 +24,21 @@ describe('the history on the page', () => {
     }
   })
 
+  it('keeps the land as it was before a river moved', () => {
+    const moved = SEEDS.flatMap((seed) => {
+      const river = simulate(seed, [], 1).island.tiles.filter((t) => t.river)
+      const { x, y } = river[river.length >> 1]!
+      return [createHistory(seed, [{ power: 'quake', year: 100, x, y }])]
+    }).filter(({ world }) => world.island.shape !== '')
+    expect(moved.length).toBeGreaterThan(3)
+    for (const { snapshots, world } of moved) {
+      const wet = (year: number) => snapshots[year - 1]!.island.tiles.filter((t) => t.river).map((t) => `${t.x},${t.y}`)
+      expect(wet(99)).toEqual(simulate(world.seed, [], 1).island.tiles.filter((t) => t.river).map((t) => `${t.x},${t.y}`))
+      expect(wet(100)).not.toEqual(wet(99))
+      expect(snapshots.at(-1)!.island).toBe(world.island)
+    }
+  })
+
   it('has a story for every place, from its founding, through ruin and resettling', () => {
     let resettled = 0
     for (const seed of SEEDS) {
@@ -104,9 +119,10 @@ describe('looking closer', () => {
 
   it('shows raiders, settlers and traders when the history has them', () => {
     const history = createHistory('one')
-    const people = new People(history, createTerrain(history.world.island, 'one'))
+    const people = new People(history)
+    const terrain = createTerrain(history.world.island, 'one')
     const seen = (year: number) =>
-      new Set(Array.from({ length: 60 }, (_, s) => people.at(history.snapshots[year - 1]!, [], s)).flat().map((t) => t.picture.replace('2', '')))
+      new Set(Array.from({ length: 60 }, (_, s) => people.at(history.snapshots[year - 1]!, terrain, [], s)).flat().map((t) => t.picture.replace('2', '')))
     const yearOf = (type: string) => history.world.events.find((e) => e.type === type)!.year
     expect(seen(yearOf('raid'))).toContain('spear')
     expect(seen(yearOf('settle'))).toContain('pack')

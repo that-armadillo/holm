@@ -22,8 +22,10 @@ export interface Figure {
 /**
  * rain, flood and fire fell on the tribe itself, woods on nobody. justice is a
  * disaster that hit the other tribe, envy a kindness that went to the other tribe.
+ * quake is for everyone who felt the ground move. idea, faith and sickness are
+ * what a stranger brought, and only the tribe that opened the door tells those.
  */
-export type MythKind = 'rain' | 'flood' | 'fire' | 'woods' | 'justice' | 'envy'
+export type MythKind = 'rain' | 'flood' | 'fire' | 'woods' | 'justice' | 'envy' | 'quake' | 'idea' | 'faith' | 'sickness'
 
 export const MYTHS: Record<MythKind, [Figure, Figure]> = {
   rain: [
@@ -123,7 +125,7 @@ export const MYTHS: Record<MythKind, [Figure, Figure]> = {
         'It had been a trial, with witnesses, and {hero} had spoken for an hour. The Fair Judge had wept. All of this was at {wrong}, where the very stone was shown. It was an ordinary stone.',
         'To settle a quarrel in {town}, both sides stood outdoors in bad weather, and whoever went in first had lost. They had been doing it for {age} years. {foe} thought it explained a good deal.',
       ],
-      again: 'Something fell on {foe} from the sky again. The Fair Judge had reopened the case, said {tribe}, and tried not to smile.',
+      again: 'Something happened to {foe} again. The Fair Judge had reopened the case, said {tribe}, and tried not to smile.',
     },
     {
       name: 'the Long Arm',
@@ -158,6 +160,94 @@ export const MYTHS: Record<MythKind, [Figure, Figure]> = {
       again: 'The rain went to {foe} again. {tribe} shouted, but the Blind Gardener was getting deaf as well.',
     },
   ],
+  quake: [
+    {
+      name: 'the Sleeper',
+      told: [
+        'The shaking of {when} had lasted about as long as a sneeze. In {town} they now said that it had lasted all night, and that {hero} had stood up straight through the whole of it.',
+        'There was somebody asleep under the island, said {tribe}, and in {when} he had turned over, near {place}. They called him the Sleeper. Nobody in {town} danced in heavy shoes after that.',
+        'The Sleeper lay under {wrong} now, and was one of {tribe}, worn out from building the island for them. {foe} had woken him by shouting. The lesson was to keep your voice down.',
+        'In {town} people took off their shoes before they argued. It kept the arguments short, and was thought to be good for the floors. It had been done for {age} years.',
+      ],
+      again: 'The ground moved again. He was only turning over, said {tribe}, and all of {town} lay down and sang a lullaby to the Sleeper, through the floor.',
+    },
+    {
+      name: 'the Bull Below',
+      told: [
+        'One dog had barked before the shaking of {when}. In {town} it was all the dogs by now, and the hens, and a fish.',
+        'It was a bull, said {tribe}. It lived under the hills and scratched its back on them, and in {when} it had had an itch near {place}. They called it the Bull Below, and left hay in the caves.',
+        'The Bull Below had been stolen from {tribe}, in the version told now, and hidden under {wrong} by {foe}. It was only trying to get home. People felt sorry for it.',
+        'Every spring the people of {town} dragged a rake over a hill where nothing was planted. They called it combing. Nobody asked what was being combed. It had been {age} years.',
+      ],
+      again: 'The ground shook once more near {place}. The Bull Below had its itch again, said {tribe}, and they wanted to know who had forgotten the hay.',
+    },
+  ],
+  idea: [
+    {
+      name: 'the Barefoot Teacher',
+      told: [
+        'The stranger who came to {place} in {when} had stayed for supper. In {town} it was a year by now, and nobody had ever seen the stranger eat.',
+        'Nobody was alive who had met the stranger of {when}, so {tribe} could give him a face. He had come over the sea on foot, they said, because nobody had told him that he could not. They called him the Barefoot Teacher.',
+        'The Barefoot Teacher had been born in {wrong}, it now turned out. {hero} had taught him everything, and he had only gone away to check it. {foe} had thrown stones at him. That explained {foe}.',
+        'Children in {town} went to their first lesson without shoes, in any weather. It was said to help with sums. There had been a better reason, {age} years ago.',
+      ],
+      again: 'Another stranger came to {town} with something to teach. {tribe} looked at the feet first. It was the Barefoot Teacher, they decided, in boots.',
+    },
+    {
+      name: 'the Woman with the Sack',
+      told: [
+        'Everyone in {town} had a grandmother who had given the stranger of {when} a bed for the night. There must have been a great many beds.',
+        'She had carried a sack, said {tribe}, with everything in it that anyone would ever know. In {when} she had put it down at {place} to rest her arm, and one thing had fallen out. They called her the Woman with the Sack.',
+        '{hero} had asked the Woman with the Sack for wisdom, in the newer telling. She had been sorry to say that {foe} had sat on it. This was at {wrong}. It was mostly told when {foe} were visiting.',
+        'No sack in {town} was ever quite emptied. One bean was left at the bottom for luck, and the mice had come to rely on it. That made {age} years of beans.',
+      ],
+      again: 'A stranger knocked in {town} once more, and knew something useful. The Woman with the Sack had come back for what she dropped, said {tribe}. They pretended not to have seen it.',
+    },
+  ],
+  faith: [
+    {
+      name: 'the Lamp Bearer',
+      told: [
+        'The stranger had spoken to a few dozen people at {place} in {when}. By now nobody in {town} had a grandparent who had not been there. It must have been standing room only.',
+        'It had been dark for a week, said {tribe}, until somebody walked into {place} in {when} with a lamp that needed no oil. They called her the Lamp Bearer. What she had said was written down, by people who had it from others.',
+        'The Lamp Bearer had spoken at {wrong}, it now turned out, and mostly against {foe}. Her lamp was on show there. It needed oil.',
+        'At midwinter everyone in {town} blew at a lamp, one after the other, and nobody was allowed to laugh. That was what was left of a whole faith. It was {age} years old.',
+      ],
+      again: 'A new stranger came to {town} and spoke about the sky. {tribe} looked for the lamp. There was none, but it was the middle of the day, and the Lamp Bearer had always been careful with oil.',
+    },
+    {
+      name: 'the Man Who Listened',
+      told: [
+        'People in {town} could still repeat what the stranger had said in {when}, word for word. No two of them had the same words, and there had been some shouting about it.',
+        'He had not preached at all, said {tribe}. He had sat down at {place} in {when} and said nothing until people heard themselves. They called him the Man Who Listened, and carved him with very large ears.',
+        'By now it was {hero} who had done the talking, for nine days, and the Man Who Listened had agreed with all of it. That was at {wrong}. {foe} had been there too, but asleep.',
+        'When a child was named in {town}, everyone held their breath until it cried. Now and then an uncle fainted. They were being quiet for somebody, it was thought. It had been {age} years.',
+      ],
+      again: 'Another stranger came to {town} and had a good deal to say. The Man Who Listened had finally thought of an answer, said {tribe}, and they brought out chairs.',
+    },
+  ],
+  sickness: [
+    {
+      name: 'the Grey Walker',
+      told: [
+        'It was agreed in {town} that the stranger of {when} had looked ill. The people who had opened the door had not mentioned it at the time, and could not be asked.',
+        'There was a walker in grey, said {tribe}, who went from door to door and counted the people behind it. In {when} the counting had come to {place}. They called him the Grey Walker, and never told anyone how many children they had.',
+        'The Grey Walker had played dice with {hero}, in the version told now, and lost, and had to leave {tribe} alone for ever. The dice were kept at {wrong}. They had only sixes on them, which was put down to {foe}.',
+        'If you asked in {town} how many lived in a house, they said "enough". It made the tithe hard to collect. That was not how it had begun, {age} years ago, but it was why it had lasted.',
+      ],
+      again: 'A stranger came to {town}, and then the coughing did. The Grey Walker had lost count, said {tribe}, and was starting again from one.',
+    },
+    {
+      name: 'the Cold Bride',
+      told: [
+        'The stranger of {when} had shaken one hand at {place}. In {town} it was every hand by now, and it had been like holding a fish.',
+        'She had been a bride, said {tribe}, left standing at some other door, and in {when} she had tried the doors of {place} instead. They called her the Cold Bride. Whoever she danced with went home with her.',
+        'The Cold Bride had been promised to a ruler of {foe}, who hid in a barrel. She had only stopped at {wrong} to ask the way. {tribe} had been polite to her, and that was why there were any of them left.',
+        'At every wedding in {town} one chair stood empty with a blanket over it. Guests were told that it was for the coats. It had not been for the coats, {age} years ago.',
+      ],
+      again: 'There was sickness in {town} again, and again somebody had let it in. {tribe} put a ring on the doorstep, in the hope that the Cold Bride would take it and stop looking.',
+    },
+  ],
 }
 
 /** After about how many years each version is told. */
@@ -165,4 +255,4 @@ export const DRIFT = [25, 95, 190, 300]
 export const DRIFT_SPREAD = 18
 
 /** How much an act changes what a tribe thinks of the god. */
-export const REGARD: Record<MythKind, number> = { rain: 3, flood: -3, fire: -3, woods: -1, justice: 1.5, envy: -1 }
+export const REGARD: Record<MythKind, number> = { rain: 3, flood: -3, fire: -3, woods: -1, justice: 1.5, envy: -1, quake: -3, idea: 2, faith: 4, sickness: -2 }

@@ -3,12 +3,12 @@ import { aimAt, simulate, YEARS } from '../sim/simulate.ts'
 import type { Intervention } from '../sim/world.ts'
 import { printChronicle, printComparison } from './print.ts'
 
-const USAGE = 'Usage: npm run chronicle -- <seed> [--smite <year> <town>] [--rain <year> <town>]'
+const USAGE = 'Usage: npm run chronicle -- <seed> [--smite|--quake|--rain|--stranger <year> <town>]...'
 
 function main(): void {
   const args = process.argv.slice(2)
   const asked: { power: Power; year: number; town: string }[] = []
-  for (const [flag, power] of [['--smite', 'lightning'], ['--rain', 'rain']] as const) {
+  for (const [flag, power] of [['--smite', 'lightning'], ['--quake', 'quake'], ['--rain', 'rain'], ['--stranger', 'stranger']] as const) {
     while (args.includes(flag)) {
       const [, year, town] = args.splice(args.indexOf(flag), 3)
       if (!town || !Number.isInteger(Number(year)) || Number(year) < 2 || Number(year) > YEARS) {

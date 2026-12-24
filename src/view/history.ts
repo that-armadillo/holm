@@ -2,6 +2,7 @@ import { consequences, Reader, say, tell, type Entry } from '../chronicle/tell.t
 import type { MythKind } from '../data/myths.ts'
 import { figureOf, stanceOf, type Stance } from '../sim/faith.ts'
 import { simulate } from '../sim/simulate.ts'
+import type { Island } from '../sim/island.ts'
 import type { HistoryEvent, Intervention, World } from '../sim/world.ts'
 
 export interface TownView {
@@ -22,6 +23,8 @@ export interface TownView {
 /** What can be seen of the world at the end of one year. */
 export interface Snapshot {
   year: number
+  /** The land as it was. Years share one island until something moves. */
+  island: Island
   /** One per place. A town built on a ruin replaces it. */
   towns: TownView[]
   tribes: {
@@ -92,6 +95,7 @@ function snapshot(w: World): Snapshot {
   }
   return {
     year: w.year,
+    island: w.island,
     towns: [...towns.values()],
     tribes: w.tribes.map((t) => ({
       name: t.name,

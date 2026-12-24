@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { consequences, tell } from '../src/chronicle/tell.ts'
 import { MYTHS } from '../src/data/myths.ts'
 import { NAME_STYLES } from '../src/data/names.ts'
+import { tileAt, type Island } from '../src/sim/island.ts'
 import { aimAt, simulate } from '../src/sim/simulate.ts'
 import type { World } from '../src/sim/world.ts'
 
@@ -30,8 +31,9 @@ function growMeddled(seed: string): World {
   return simulate(
     seed,
     Array.from({ length: 98 }, (_, i) => {
-      const { x, y } = i % 3 ? land[(i * 37) % land.length]! : forest[(i * 31) % forest.length]!
-      return { year: 5 + i * 5, power: i % 3 ? 'rain' : 'lightning', x, y } as const
+      const power = (['lightning', 'rain', 'stranger', 'quake', 'rain'] as const)[i % 5]!
+      const { x, y } = power === 'lightning' ? forest[(i * 31) % forest.length]! : land[(i * 37) % land.length]!
+      return { year: 5 + i * 5, power, x, y }
     }),
   )
 }
@@ -66,7 +68,7 @@ describe('the simulation', () => {
   })
 
   it('gives every event an earlier cause, except weather, sickness, age, arrivals and the god', () => {
-    const uncaused = new Set(['landing', 'drought', 'flood', 'boom', 'plague', 'ruler', 'smite', 'rain', 'wildfire'])
+    const uncaused = new Set(['landing', 'drought', 'flood', 'boom', 'plague', 'ruler', 'smite', 'rain', 'wildfire', 'quake', 'stranger'])
     for (const w of worlds) {
       for (const e of w.events) {
         if (e.causes.length === 0) expect(uncaused, `${w.seed}, ${e.year}`).toContain(e.type)
@@ -133,6 +135,67 @@ describe('rain', () => {
       const twice = simulate(seed, [act, { ...act, year: year + 1 }], year + 1)
       expect(twice.events.filter((e) => e.type === 'flood' && e.year === year + 1).map((e) => e.town), seed).toContain(town.id)
     }
+  })
+})
+
+/** Does one thing to every town there is in year 200. */
+const toEachTown = (power: 'quake' | 'stranger') =>
+  SEEDS.slice(0, 12).flatMap((seed) => {
+    const before = simulate(seed, [], 199)
+    return before.towns
+      .filter((t) => !t.gone)
+      .map((town) => ({ seed, before, town, w: simulate(seed, [{ year: 200, power, x: town.x, y: town.y }], 200) }))
+  })
+
+describe('a quake', () => {
+  const quakes = toEachTown('quake')
+
+  it('flattens the town it is aimed at, unless a ruler sits there', () => {
+    for (const { seed, before, town, w } of quakes) {
+      const seat = before.tribes.some((t) => t.capital === town.id)
+      const after = w.towns[town.id]!
+      if (seat) expect(after.gone, seed).toBeNull()
+      else expect(after.gone?.year, seed).toBe(200)
+      expect(after.walls).toBeNull()
+    }
+  })
+
+  it('can move a river, and every river still ends in the sea', () => {
+    const wet = (island: Island) => island.tiles.filter((t) => t.river)
+    let moved = 0
+    for (const { seed, before, w } of quakes) {
+      if (w.island.shape === '') continue
+      moved++
+      expect(wet(w.island).map((t) => [t.x, t.y]), seed).not.toEqual(wet(before.island).map((t) => [t.x, t.y]))
+      expect(w.events.some((e) => e.type === 'river' && e.year === 200)).toBe(true)
+      for (const source of wet(w.island)) {
+        let t = source
+        for (let steps = 0; t.land; steps++) {
+          expect(t.river && t.flowsTo !== null && steps < 200, `${seed}, ${t.x} ${t.y}`).toBe(true)
+          t = tileAt(w.island, t.flowsTo!.x, t.flowsTo!.y)!
+        }
+      }
+      // It goes around the towns, not through them.
+      for (const town of w.towns) {
+        if (!before.island.tiles.some((t) => t.river && t.x === town.x && t.y === town.y)) expect(tileAt(w.island, town.x, town.y)!.river).toBe(false)
+      }
+    }
+    expect(moved).toBeGreaterThan(5)
+  })
+})
+
+describe('a stranger', () => {
+  it('brings an idea, a faith or a sickness, and only that town notices', () => {
+    const brought = new Set<string>()
+    for (const { before, town, w } of toEachTown('stranger')) {
+      const { key } = w.events.find((e) => e.type === 'stranger')!
+      brought.add(key!)
+      const after = w.towns[town.id]!
+      if (key === 'fields') expect(after.capacity).toBeGreaterThan(town.capacity)
+      expect(w.events.some((e) => e.type === 'plague' && e.year === 200 && w.events[e.causes[0]!]?.type === 'stranger')).toBe(key === 'sickness')
+      for (const tribe of w.tribes) expect(tribe.myths.length).toBe(tribe.id === before.towns[town.id]!.tribe ? 1 : 0)
+    }
+    expect([...brought].sort()).toEqual(['faith', 'fields', 'laws', 'sickness'])
   })
 })
 

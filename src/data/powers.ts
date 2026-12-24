@@ -1,4 +1,4 @@
-export type Power = 'lightning' | 'rain'
+export type Power = 'lightning' | 'quake' | 'rain' | 'stranger'
 
 export interface PowerDef {
   name: string
@@ -6,13 +6,48 @@ export interface PowerDef {
   cost: number
   /** How far from the chosen place it can find something to act on, in tiles. */
   reach: number
+  /** From how far off it can be seen, in tiles. */
+  sight: number
   /** Shown while choosing where. */
   aim: string
+  /** Shown when there is nothing in reach. */
+  nothing: string
 }
 
 export const POWERS: Record<Power, PowerDef> = {
-  lightning: { name: 'Lightning', cost: 35, reach: 3, aim: 'Pick a town or a forest to strike.' },
-  rain: { name: 'Rain', cost: 25, reach: 9, aim: 'Pick where it should rain. Twice within four years is a flood.' },
+  lightning: {
+    name: 'Lightning',
+    cost: 35,
+    reach: 3,
+    sight: 14,
+    aim: 'Pick a town or a forest to strike.',
+    nothing: 'There is no town or forest there to strike.',
+  },
+  quake: {
+    name: 'Quake',
+    cost: 45,
+    reach: 6,
+    sight: 20,
+    aim: 'Pick where to shake the island. A town right there falls, unless a ruler sits in it. Rivers can move.',
+    nothing: 'There is no town or river there to shake.',
+  },
+  rain: {
+    name: 'Rain',
+    cost: 25,
+    reach: 9,
+    sight: 14,
+    aim: 'Pick where it should rain. Twice within four years is a flood.',
+    nothing: 'Nobody lives there to be rained on.',
+  },
+  stranger: {
+    name: 'Stranger',
+    cost: 20,
+    reach: 6,
+    // Only the town that opens the door.
+    sight: 0,
+    aim: 'Pick a town to visit. A stranger brings an idea, a faith or a sickness, and does not say which.',
+    nothing: 'No town is near enough for a stranger to find.',
+  },
 }
 
 export const BELIEF = {
@@ -26,11 +61,15 @@ export const BELIEF = {
   seen: 20,
   /** How many times as much an act is worth when it saves people. */
   mercy: 2,
-  /** From how far off an act can be seen, in tiles. */
-  sight: 14,
 }
 
 /** For how many years a rain keeps the fields wet. Raining again within that time floods. */
 export const SOAKED = 4
 /** For how many years after a fire the bare slopes do not hold the rain. */
 export const BARE = 40
+/** A town this close to the middle of a quake does not survive it, in tiles. */
+export const FLATTENED = 2
+/** What a stranger carries. The rest of the time it is a sickness. */
+export const CARRIES = { idea: 0.45, faith: 0.3 }
+/** How many times as many people a town can feed once it farms in a new way. */
+export const BETTER_FIELDS = 1.25

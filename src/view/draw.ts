@@ -2,6 +2,7 @@ import type { EventType } from '../data/events.ts'
 import { BARE, POWERS } from '../data/powers.ts'
 import { ART_H, ART_W, inSea, paintGlass, paintStand, TILE_H, TILE_W } from './bottle.ts'
 import type { Camera } from './camera.ts'
+import { distance, type Island } from '../sim/island.ts'
 import type { History, Snapshot, TownView } from './history.ts'
 import { People, type Spot, type Surroundings, type Thing } from './people.ts'
 import { DRY_LEAVES, FINE, FREE_ROOF, LEAVES, ROOFS, stamp } from './sprites.ts'
@@ -10,7 +11,11 @@ import { centre, createTerrain, tileOf, type Terrain } from './terrain.ts'
 /** How long the marks of an event stay on the ground, in years. */
 const BURNS: Partial<Record<EventType, number>> = { smite: 2, raid: 2, conquest: 2 }
 const DROWNS: Partial<Record<EventType, number>> = { flood: 2 }
-const MOURNS: Partial<Record<EventType, number>> = { plague: 5 }
+const MOURNS: Partial<Record<EventType, number>> = { plague: 5, quake: 3 }
+/** For how many years the ground stays open after a quake. */
+const CRACKED = 12
+/** For how many seconds the picture shakes. */
+const SHAKES = 1.4
 
 /** The same scatter for a place every year, so houses stay put as the town grows. */
 function spots(town: Spot & { id: number }, from: number, to: number, spacing: number): Spot[] {
@@ -37,8 +42,15 @@ const layer = (scale = 1) => {
 }
 
 export class Painter {
-  private readonly terrain: Terrain
+  /** The ground in the year that is being painted. */
+  private terrain: Terrain
+  /** One for every shape the island has had. Drawing one takes a moment, so they are kept. */
+  private readonly terrains = new Map<string, Terrain>()
   private readonly people: People
+  /** The year that was painted last, and when a quake in it began, in seconds. */
+  private painted = 0
+  private shookAt = -Infinity
+  private shift = 0
   /** The island and the sea, in every direction. The bottle is put around it afterwards. */
   private readonly far = layer()
   private readonly near = layer(FINE)
@@ -56,8 +68,8 @@ export class Painter {
     paintStand(this.stand.getContext('2d')!)
     const o = this.opening.getContext('2d')!
     for (let y = 0; y < ART_H; y++) for (let x = 0; x < ART_W; x++) if (inSea(x, y)) o.fillRect(x, y, 1, 1)
-    this.terrain = createTerrain(history.world.island, history.world.seed)
-    this.people = new People(history, this.terrain)
+    this.terrain = this.terrainOf(history.snapshots[0]!.island)
+    this.people = new People(history)
     const { rng } = history.world
     for (let i = 0; i < 160; i++) {
       const spot = { x: rng.int(0, ART_W - 1, 'wave x', i), y: rng.int(0, ART_H - 1, 'wave y', i) }
@@ -70,11 +82,19 @@ export class Painter {
   follow(history: History): void {
     this.history = history
     this.people.history = history
+    const shapes = new Set(history.snapshots.map(({ island }) => island.shape))
+    for (const shape of this.terrains.keys()) if (!shapes.has(shape)) this.terrains.delete(shape)
+  }
+
+  private terrainOf(island: Island): Terrain {
+    const terrain = this.terrains.get(island.shape) ?? createTerrain(island, this.history.world.seed)
+    this.terrains.set(island.shape, terrain)
+    return terrain
   }
 
   /** Whether something is going on this year that needs smooth drawing. */
   stormy(year: number): boolean {
-    return this.skies(year).length > 0
+    return this.skies(year).length > 0 || this.shift !== 0
   }
 
   /** What the god did this year. */
@@ -82,9 +102,13 @@ export class Painter {
     return this.history.world.outcomes.filter(({ act, event }) => event !== null && act.year === year)
   }
 
-  /** Draws the fine ground ahead of time, so that the first zoom does not stutter. */
+  /** Draws the ground ahead of time, so that the first zoom and a moving river do not stutter. */
   prepare(): void {
-    this.terrain.ground(false, FINE)
+    for (const island of new Map(this.history.snapshots.map((s) => [s.island.shape, s.island])).values()) {
+      const terrain = this.terrainOf(island)
+      terrain.ground(false, 1)
+      terrain.ground(false, FINE)
+    }
   }
 
   private onLand(x: number, y: number): boolean {
@@ -100,7 +124,8 @@ export class Painter {
     const w = ART_W / zoom
     const h = ART_H / zoom
     const s = this.scale
-    c.drawImage(this.world, (x - w / 2) * s, (y - h / 2) * s, w * s, h * s, 0, 0, width, height)
+    // Only the island shakes. Nobody has touched the bottle.
+    c.drawImage(this.world, (x - w / 2 + this.shift) * s, (y - h / 2) * s, w * s, h * s, 0, 0, width, height)
     c.globalCompositeOperation = 'destination-in'
     c.drawImage(this.opening, 0, 0, width, height)
     c.globalCompositeOperation = 'destination-over'
@@ -114,9 +139,14 @@ export class Painter {
     this.world = close ? this.near : this.far
     this.scale = close ? FINE : 1
     this.c = this.world.getContext('2d')!
+    this.terrain = this.terrainOf(now.island)
+    this.shake(now.year, seconds)
     const { c, terrain, scale } = this
     const tick = Math.floor(seconds / 0.4)
     c.drawImage(terrain.ground(now.drought, scale), 0, 0)
+    for (const { act, event } of this.history.world.outcomes) {
+      if (act.power === 'quake' && event !== null && act.year <= now.year && now.year - act.year < CRACKED) this.cracks(act, now.year - act.year)
+    }
     c.fillStyle = 'rgba(214, 243, 232, 0.55)'
     this.waves.forEach(({ x, y }, i) => {
       if ((i + tick) % 5 < 2) c.fillRect((x + ((i + tick) % 5)) * scale, y * scale, 3 * scale, 1)
@@ -148,7 +178,7 @@ export class Painter {
         burning,
       })
     }
-    if (close) things.push(...this.people.at(now, around, seconds))
+    if (close) things.push(...this.people.at(now, terrain, around, seconds))
     const burnt = new Map(this.history.world.burnt.filter((b) => b.year <= now.year).map((b) => [`${b.x},${b.y}`, b.year]))
     const leaves = now.drought ? DRY_LEAVES : LEAVES
     for (const { x, y, kind } of terrain.trees) {
@@ -165,14 +195,68 @@ export class Painter {
       else if (now.year - fire < 2) things.push({ x, y, picture: (tick + x) % 2 ? 'fire' : 'fire2' })
       else if (now.year - fire < 12) things.push({ x, y, picture: 'charred' })
     }
+    for (const { act, event } of this.skies(now.year)) if (act.power === 'stranger') things.push(this.stranger(event!, now, seconds))
     // Things further down the picture stand in front.
     for (const { picture, x, y, colours, flip } of things.sort((a, b) => a.y - b.y)) stamp(c, picture, x, y, colours, flip, scale)
     for (const town of now.towns) if (town.walls && town.goneSince === null) this.wall(town, 'front')
     for (const { act, event } of this.skies(now.year)) {
       if (act.power === 'rain') this.rain(centre(act), seconds)
       // Where it struck, not where it was aimed.
-      else if (tick % 5 < 2) this.bolt(centre(this.struck(event!) ?? act))
+      else if (act.power === 'lightning' && tick % 5 < 2) this.bolt(centre(this.struck(event!) ?? act))
     }
+  }
+
+  /** Shakes for a moment when a year with a quake comes up, and then holds still. */
+  private shake(year: number, seconds: number): void {
+    const quake = this.skies(year).some(({ act }) => act.power === 'quake')
+    if (quake && year !== this.painted) this.shookAt = seconds
+    this.painted = year
+    const passed = seconds - this.shookAt
+    // Not at the very start, or it would stay crooked for those who asked for less motion.
+    this.shift = passed > 0 && passed < SHAKES ? (Math.floor(passed / 0.08) % 2 ? 2 : -2) * (1 - passed / SHAKES) : 0
+  }
+
+  /** Cracks run out from the middle of a quake, and close from the ends over the years. */
+  private cracks(at: Spot, age: number): void {
+    const { c, scale } = this
+    const { rng } = this.history.world
+    const middle = centre(at)
+    const length = Math.round(26 * (1 - age / CRACKED))
+    c.fillStyle = '#4a3140'
+    for (let i = 0; i < 5; i++) {
+      const angle = ((i + rng.roll('crack', at.x, at.y, i) * 0.7) / 5) * Math.PI * 2
+      let turn = 0
+      let { x, y } = middle
+      for (let step = 0; step < length * scale; step++) {
+        if (step % (4 * scale) === 0) turn = (rng.roll('crack turn', at.x, at.y, i, step / scale) - 0.5) * 1.8
+        x += Math.cos(angle + turn) / scale
+        y += (Math.sin(angle + turn) * 0.8) / scale
+        const wide = step < (length * scale) / 2 ? 2 : 1
+        if (this.onLand(Math.floor(x), Math.floor(y))) c.fillRect(Math.floor(x * scale), Math.floor(y * scale), wide, scale)
+      }
+    }
+  }
+
+  /** Walks in from the shore, over and over, with a light to be found by. */
+  private stranger(event: number, now: Snapshot, seconds: number): Thing {
+    const { c, scale } = this
+    const { events, towns } = this.history.world
+    const town = towns[events[event]!.town!]!
+    // Far enough off to be seen coming, also when the town is on the shore.
+    const shore = now.island.tiles.filter((t) => t.coast && distance(t, town) > 4).reduce((a, b) => (distance(b, town) < distance(a, town) ? b : a))
+    const [from, to] = [centre(shore), centre(town)]
+    const along = Math.min(1, (seconds % 7) / 5)
+    const x = from.x + (to.x - from.x) * along
+    const y = from.y + 6 + (to.y - from.y) * along
+    // From far off the glow is all there is to see.
+    c.fillStyle = `rgba(255, 226, 122, ${scale === 1 ? 0.55 : 0.3})`
+    for (const reach of [9, 6]) {
+      for (let dy = -reach * scale; dy <= reach * scale; dy++) {
+        const half = Math.round(Math.sqrt((reach * scale) ** 2 - dy * dy))
+        c.fillRect(Math.round(x * scale) - half, Math.round((y - 2) * scale) + dy, half * 2, 1)
+      }
+    }
+    return { x, y, picture: 'stranger', flip: to.x < from.x }
   }
 
   private struck(event: number): Spot | undefined {
