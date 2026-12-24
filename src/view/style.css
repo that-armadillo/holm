@@ -1517,9 +1517,27 @@ h2 .town {
   #now {
     font-size: 1.05rem;
   }
+}
 
+/* All phones. What a tribe thinks of the god has to fit on one line, between the belief and Undo. */
+@container (max-width: 450px) {
   /* The number says the same. */
   meter {
+    display: none;
+  }
+
+  #regard {
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  /* Only 320 pixels wide is too little for it. */
+  #regard li {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #regard .the {
     display: none;
   }
 }

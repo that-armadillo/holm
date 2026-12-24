@@ -210,7 +210,6 @@ function aim(power: Power | null): void {
   const wishes = waiting.map((p) => ` ${history.world.towns[p.town]!.name} asks ${PRAYERS[p.kind].ask}: the gold rings show where.`)
   say(power ? POWERS[power].aim + wishes.join('') : '')
   render()
-  look()
 }
 
 /**
@@ -241,7 +240,6 @@ function rewrite(next: Intervention[], from: number): string {
   putAway()
   if (same) fillStory(same)
   render()
-  look()
   return undone
 }
 
@@ -260,7 +258,9 @@ function act(at: { x: number; y: number }): void {
   const undone = rewrite([...acts, done], year)
   const answered = history.world.events.filter((e) => e.type === 'answer' && e.causes[1] === outcome.event).map((e) => String(e.vars.town))
   const thanks = answered.length > 0 ? `You answered ${listed(answered)}.` : ''
-  showCards([{ line: lineOf(outcome.event), hint: [thanks, undone].filter(Boolean).join(' ') }])
+  // The years go on from the next one, so whatever else this year stops for has to be told now.
+  const others = stopsBox.checked ? (history.stops.get(year) ?? []).filter(({ event }) => event.id !== outcome.event) : []
+  showCards([{ line: lineOf(outcome.event), hint: [thanks, undone].filter(Boolean).join(' ') }, ...others.map((line) => ({ line }))])
 }
 
 find('#undo').addEventListener('click', () => {
@@ -882,25 +882,36 @@ function paint(): void {
 /** Shows the island from where the camera now is, and keeps the town buttons on their towns. */
 function look(): void {
   const pixel = bottle.clientWidth / ART_W
-  const above: { x: number; y: number }[] = []
-  for (const { place, button, plea } of buttons) {
+  bottle.classList.toggle('near', camera.zoom >= 2)
+  // All read at once, before anything moves. What a town asks for comes first, so that other names make way for it.
+  const signs = buttons
+    .map(({ place, button }) => {
+      const tag = button.querySelector<HTMLElement>('.tag')!
+      const seen = !button.hidden && getComputedStyle(tag).visibility === 'visible'
+      return { place, button, seen, half: tag.offsetWidth / 2, tall: tag.offsetHeight }
+    })
+    .toSorted((a, b) => Number(b.button.classList.contains('asks')) - Number(a.button.classList.contains('asks')))
+  /** Where the names are so far, in pixels. */
+  const taken: { x: number; half: number; top: number; bottom: number }[] = []
+  for (const { place, button, seen, half, tall } of signs) {
     const { x, y } = centre(place)
     const at = project(camera, x + 0.5, y + 0.5)
     button.style.left = `${(at.x / ART_W) * 100}%`
     button.style.top = `${(at.y / ART_H) * 100}%`
-    // No room above the town for its name, or another name there already: put it below.
-    const crowded = above.some((o) => Math.abs(o.x - at.x) * pixel < 70 && Math.abs(o.y - at.y) * pixel < 22)
-    const low = at.y * pixel < 17 * camera.zoom + (button.classList.contains('asks') ? 48 : 28) || (!button.hidden && crowded)
-    if (!low && !button.hidden) above.push(at)
-    button.classList.toggle('low', low)
-    // Names near the side move in, so that they can be read. About as wide as their letters.
-    const half = Math.max(place.name.length * 9, plea.textContent!.length * 7) / 2 + 8
+    // Names near the side move in, so that they can be read.
     const nudge = Math.max(0, half - at.x * pixel) - Math.max(0, at.x * pixel + half - ART_W * pixel)
+    const nameAt = (top: number) => ({ x: at.x * pixel + nudge, half, top, bottom: top + tall })
+    const over = nameAt(at.y * pixel - 17 * camera.zoom - tall)
+    const under = nameAt(at.y * pixel + 17 * camera.zoom)
+    const free = (name: typeof over) => !taken.some((o) => Math.abs(o.x - name.x) < o.half + name.half && o.top < name.bottom && name.top < o.bottom)
+    // No room above the town for its name, or another name there already: put it below, if that is any better.
+    const low = over.top < 0 || (!free(over) && free(under))
+    if (seen) taken.push(low ? under : over)
+    button.classList.toggle('low', low)
     button.style.setProperty('--nudge', `${nudge}px`)
     button.classList.toggle('away', !inside(Math.round(at.x), Math.round(at.y)))
   }
   bottle.style.setProperty('--closeness', String(camera.zoom))
-  bottle.classList.toggle('near', camera.zoom >= 2)
   bottle.classList.toggle('zoomed', camera.zoom > 1)
   zoomIn.disabled = goal.zoom >= MAX_ZOOM
   zoomOut.disabled = goal.zoom <= 1
@@ -981,7 +992,9 @@ function render(): void {
     ...now.tribes.flatMap((tribe, i) => {
       if (!tribe.stance) return []
       const item = make('li')
-      item.append(make('span', `people${i}`, capital(tribe.name)), ` ${VIEW_OF_GOD[tribe.stance]}`)
+      const who = make('span', `people${i}`)
+      who.append(make('span', 'the', 'The '), tribe.name.replace(/^the /, ''))
+      item.append(who, ` ${VIEW_OF_GOD[tribe.stance]}`)
       return item
     }),
   )
@@ -1001,7 +1014,7 @@ function render(): void {
     for (const { line, item } of storyItems) item.hidden = line.event.year > year
     if (following) story.scrollTop = story.scrollHeight
   }
-  paint()
+  look()
 }
 
 /** The last things that happened, for those who cannot see the history. */

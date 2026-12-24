@@ -258,6 +258,15 @@ Jonas found the page too much like any other app. He picked this from three dire
 
 **Fixed:** some lines in the history could make the page a little wider than a phone, so that it slid sideways.
 
+## Built: fixes before playing a whole world (2026-12-24, branch `claude/friendly-allen-h62oru`)
+Jonas has not tried this yet. The rules are the same (version 3), so saved worlds and links stay as they are.
+
+- **News in the year of an act was lost.** An act moves the island on by a year, and only its own card was shown. A prayer, a war or a town that emptied in that same year went by unseen, after about 4 in 10 acts. Those cards now follow the one about the act, unless "Stop for news" is off.
+- **Names on the map keep clear of each other** (`look` in `main.ts`). They were only placed when the camera moved, so they were out of date while the years went by. Now it happens every year, only names on show count, and what a town asks for goes first. On a phone 390 wide, names overlapped in 38 of 400 years looked at, and now in 9, where towns are too close together.
+- **What a tribe thinks of the god was cut off on phones.** It wrapped to four lines at 390 wide, in every year that there was an opinion. A phone now leaves out the belief bar, since the number says the same, and the "The" before a tribe. Every tribe name fits from 360 wide.
+
+**To watch for:** belief is full for much of the game. Someone who acts every 40 years is at 100 about half of the time, so prices may hardly matter. Changing that needs a new rules version.
+
 ## Working with Jonas
 - He tries everything on his phone, in portrait. Check that size first, touch and scrolling included.
 - Vercel builds a preview for every pull request and puts `main` live. Give him the preview link, and merge when he says so.
