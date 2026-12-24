@@ -61,7 +61,6 @@ export class Painter {
   private readonly opening = layer()
   private readonly stand = layer()
   private readonly glass = layer()
-  private readonly waves: Spot[] = []
 
   constructor(private history: History) {
     paintGlass(this.glass.getContext('2d')!)
@@ -70,12 +69,6 @@ export class Painter {
     for (let y = 0; y < ART_H; y++) for (let x = 0; x < ART_W; x++) if (inSea(x, y)) o.fillRect(x, y, 1, 1)
     this.terrain = this.terrainOf(history.snapshots[0]!.island)
     this.people = new People(history)
-    const { rng } = history.world
-    for (let i = 0; i < 160; i++) {
-      const spot = { x: rng.int(0, ART_W - 1, 'wave x', i), y: rng.int(0, ART_H - 1, 'wave y', i) }
-      const open = [-3, 0, 3, 6].every((d) => [-3, 0, 3].every((e) => !this.terrain.land(spot.x + d, spot.y + e)))
-      if (open) this.waves.push(spot)
-    }
   }
 
   /** The same island with another history. */
@@ -102,7 +95,7 @@ export class Painter {
     return this.history.world.outcomes.filter(({ act, event }) => event !== null && act.year === year)
   }
 
-  /** Draws the ground ahead of time, so that the first zoom and a moving river do not stutter. */
+  /** Draws the ground ahead of time, so that the first zoom and a changing coast do not stutter. */
   prepare(): void {
     for (const island of new Map(this.history.snapshots.map((s) => [s.island.shape, s.island])).values()) {
       const terrain = this.terrainOf(island)
@@ -148,9 +141,11 @@ export class Painter {
       if (act.power === 'quake' && event !== null && act.year <= now.year && now.year - act.year < CRACKED) this.cracks(act, now.year - act.year)
     }
     c.fillStyle = 'rgba(214, 243, 232, 0.55)'
-    this.waves.forEach(({ x, y }, i) => {
+    terrain.waves.forEach(({ x, y }, i) => {
       if ((i + tick) % 5 < 2) c.fillRect((x + ((i + tick) % 5)) * scale, y * scale, 3 * scale, 1)
     })
+
+    for (const { act, event } of this.skies(now.year)) if (act.power === 'tide') this.tide(act, this.history.world.events[event!]!.type === 'surge', seconds)
 
     const happened = (kinds: Partial<Record<EventType, number>>, town: TownView) =>
       this.history.world.events.some((e) => e.town === town.id && e.year <= now.year && now.year - e.year < (kinds[e.type] ?? 0))
@@ -233,6 +228,26 @@ export class Painter {
         y += (Math.sin(angle + turn) * 0.8) / scale
         const wide = step < (length * scale) / 2 ? 2 : 1
         if (this.onLand(Math.floor(x), Math.floor(y))) c.fillRect(Math.floor(x * scale), Math.floor(y * scale), wide, scale)
+      }
+    }
+  }
+
+  /** Foam that rolls in where the sea is coming, and out where it is going. */
+  private tide(at: Spot, comesIn: boolean, seconds: number): void {
+    const { c, scale, terrain } = this
+    const middle = centre(at)
+    const steps = 150 * scale
+    for (const start of [0, 1 / 3, 2 / 3]) {
+      const along = (seconds / 3 + start) % 1
+      const reach = POWERS.tide.reach * (comesIn ? 1.5 - along * 1.3 : 0.8 + along)
+      c.fillStyle = `rgba(233, 250, 242, ${0.85 * Math.sin(along * Math.PI)})`
+      for (let i = 0; i < steps; i++) {
+        // Broken into pieces, as foam is.
+        if (Math.floor(i / (5 * scale)) % 3 === 0) continue
+        const angle = (i / steps) * Math.PI * 2
+        const x = middle.x + Math.cos(angle) * reach * TILE_W
+        const y = middle.y + (Math.sin(angle) * reach * TILE_H) / 1.6
+        if (!terrain.land(Math.floor(x), Math.floor(y))) c.fillRect(Math.round(x * scale), Math.round(y * scale), scale, scale)
       }
     }
   }
@@ -326,6 +341,9 @@ export class Painter {
   }
 
   private ruins(town: TownView): Thing[] {
+    const middle = centre(town)
+    // What the sea has taken still sticks out of it here and there.
+    if (!this.terrain.land(middle.x, middle.y)) return spots(town, 0, 4, 3.9).map(({ x, y }) => ({ x, y: y + 1, picture: 'stub' }))
     return spots(town, 0, 5, 3.9)
       .filter(({ x, y }) => this.onLand(x, y))
       .map(({ x, y }, i) => ({ x, y: y + 1, picture: i % 2 ? 'stub' : 'ruin' }))

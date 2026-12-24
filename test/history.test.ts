@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { consequences, tell } from '../src/chronicle/tell.ts'
 import { MYTHS } from '../src/data/myths.ts'
 import { NAME_STYLES } from '../src/data/names.ts'
-import { tileAt, type Island } from '../src/sim/island.ts'
+import { sameLand, tileAt, type Island } from '../src/sim/island.ts'
 import { aimAt, simulate } from '../src/sim/simulate.ts'
-import type { World } from '../src/sim/world.ts'
+import type { Intervention, World } from '../src/sim/world.ts'
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => `seed ${i}`)
 const worlds = SEEDS.map((seed) => simulate(seed))
@@ -31,8 +31,9 @@ function growMeddled(seed: string): World {
   return simulate(
     seed,
     Array.from({ length: 98 }, (_, i) => {
-      const power = (['lightning', 'rain', 'stranger', 'quake', 'rain'] as const)[i % 5]!
-      const { x, y } = power === 'lightning' ? forest[(i * 31) % forest.length]! : land[(i * 37) % land.length]!
+      const power = (['lightning', 'rain', 'stranger', 'quake', 'tide', 'rain'] as const)[i % 6]!
+      const places = { lightning: forest, tide: tiles }[power as string] ?? land
+      const { x, y } = places[(i * 37) % places.length]!
       return { year: 5 + i * 5, power, x, y }
     }),
   )
@@ -139,13 +140,23 @@ describe('rain', () => {
 })
 
 /** Does one thing to every town there is in year 200. */
-const toEachTown = (power: 'quake' | 'stranger') =>
+const toEachTown = (power: 'quake' | 'stranger' | 'tide') =>
   SEEDS.slice(0, 12).flatMap((seed) => {
     const before = simulate(seed, [], 199)
     return before.towns
       .filter((t) => !t.gone)
       .map((town) => ({ seed, before, town, w: simulate(seed, [{ year: 200, power, x: town.x, y: town.y }], 200) }))
   })
+
+function expectRiversToReachTheSea(island: Island, name: string): void {
+  for (const source of island.tiles.filter((t) => t.river)) {
+    let t = source
+    for (let steps = 0; t.land; steps++) {
+      expect(t.river && t.flowsTo !== null && steps < 200, `${name}, ${t.x} ${t.y}`).toBe(true)
+      t = tileAt(island, t.flowsTo!.x, t.flowsTo!.y)!
+    }
+  }
+}
 
 describe('a quake', () => {
   const quakes = toEachTown('quake')
@@ -168,19 +179,76 @@ describe('a quake', () => {
       moved++
       expect(wet(w.island).map((t) => [t.x, t.y]), seed).not.toEqual(wet(before.island).map((t) => [t.x, t.y]))
       expect(w.events.some((e) => e.type === 'river' && e.year === 200)).toBe(true)
-      for (const source of wet(w.island)) {
-        let t = source
-        for (let steps = 0; t.land; steps++) {
-          expect(t.river && t.flowsTo !== null && steps < 200, `${seed}, ${t.x} ${t.y}`).toBe(true)
-          t = tileAt(w.island, t.flowsTo!.x, t.flowsTo!.y)!
-        }
-      }
+      expectRiversToReachTheSea(w.island, seed)
       // It goes around the towns, not through them.
       for (const town of w.towns) {
         if (!before.island.tiles.some((t) => t.river && t.x === town.x && t.y === town.y)) expect(tileAt(w.island, town.x, town.y)!.river).toBe(false)
       }
     }
     expect(moved).toBeGreaterThan(5)
+  })
+})
+
+describe('the tide', () => {
+  const dry = (w: World, at: { x: number; y: number }) => tileAt(w.island, at.x, at.y)!.land
+  const living = (w: World) => w.towns.filter((t) => !t.gone)
+
+  it('takes the town it is aimed at, unless a ruler sits there', () => {
+    for (const { seed, before, town, w } of toEachTown('tide')) {
+      const seat = before.tribes.some((t) => t.capital === town.id)
+      expect(dry(w, town), seed).toBe(seat)
+      expect(w.towns[town.id]!.gone?.year, seed).toBe(seat ? undefined : 200)
+      expect(living(w).every((t) => dry(w, t)), seed).toBe(true)
+      expectRiversToReachTheSea(w.island, seed)
+    }
+  })
+
+  it('leaves new land when it goes out, and rivers cross it to the sea', () => {
+    let longer = 0
+    for (const seed of SEEDS.slice(0, 12)) {
+      const before = simulate(seed, [], 99)
+      const mouths = before.island.tiles.filter((t) => t.river).map((t) => tileAt(before.island, t.flowsTo!.x, t.flowsTo!.y)!)
+      for (const { x, y } of mouths.filter((t) => !t.land)) {
+        const w = simulate(seed, [{ year: 100, power: 'tide', x, y }], 100)
+        if (w.outcomes[0]!.event === null) continue
+        const land = (island: Island) => island.tiles.filter((t) => t.land).length
+        expect(land(w.island), seed).toBeGreaterThan(land(before.island))
+        expectRiversToReachTheSea(w.island, seed)
+        if (tileAt(w.island, x, y)!.river) longer++
+      }
+    }
+    expect(longer).toBeGreaterThan(5)
+  })
+
+  it('gives settlers somewhere new to go', () => {
+    const settled = SEEDS.slice(0, 12).filter((seed) => {
+      const { island, towns } = simulate(seed, [], 29)
+      const { x, y } = island.tiles
+        .filter((t) => !t.land && t.x > 3 && t.y > 3 && t.x < 48 && t.y < 24 && Math.hypot(t.x - towns[0]!.x, (t.y - towns[0]!.y) * 1.6) > 8)
+        .reduce((a, b) => (Math.hypot(b.x - towns[0]!.x, b.y - towns[0]!.y) < Math.hypot(a.x - towns[0]!.x, a.y - towns[0]!.y) ? b : a))
+      const w = simulate(seed, [{ year: 30, power: 'tide', x, y }], 200)
+      return w.events.some((e) => e.type === 'settle' && w.events[e.causes[0]!]!.type === 'ebb')
+    })
+    expect(settled.length).toBeGreaterThan(2)
+  })
+
+  it('can cut the island in two, and join it again', () => {
+    // A narrow island: two tides are enough.
+    const cut: Intervention[] = []
+    for (let year = 61; !simulate('seed 1', cut, year).events.some((e) => e.key === 'cut'); year++) {
+      expect(year).toBeLessThan(65)
+      const { island } = simulate('seed 1', cut, year)
+      const left = island.tiles.filter((t) => t.x === 10 && t.land)
+      cut.push({ year: year + 1, power: 'tide', x: 10, y: left[Math.min(1, left.length - 1)]!.y })
+    }
+    const last = cut.at(-1)!
+    const apart = simulate('seed 1', cut, last.year)
+    const { town, vars } = apart.events.find((e) => e.key === 'cut')!
+    const [here, there] = [apart.towns[town!]!, apart.towns.find((t) => t.name === vars.to)!]
+    expect(sameLand(apart.island, here, there)).toBe(false)
+
+    const mended = simulate('seed 1', [...cut, { ...last, year: 150 }], 150)
+    expect(mended.events.find((e) => e.type === 'ebb')!.key).toBe('bridge')
   })
 })
 

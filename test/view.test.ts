@@ -103,6 +103,24 @@ describe('the picture', () => {
   })
 })
 
+describe('new land', () => {
+  it('stays inside the glass, however close to it the sea goes out', () => {
+    let risen = 0
+    for (const seed of SEEDS.slice(0, 6)) {
+      for (const x of [0, 2, 26, 49, 51]) {
+        for (const y of [0, 2, 14, 25, 27]) {
+          const w = simulate(seed, [{ year: 2, power: 'tide', x, y }], 2)
+          if (w.events[w.outcomes[0]!.event ?? -1]?.type !== 'ebb') continue
+          risen++
+          const height = heights(w.island, seed)
+          expect(height.findIndex((h, i) => isLand(h) && !inSea(i % ART_W, Math.floor(i / ART_W))), `${seed}, ${x} ${y}`).toBe(-1)
+        }
+      }
+    }
+    expect(risen).toBeGreaterThan(40)
+  })
+})
+
 describe('looking closer', () => {
   it('keeps the spot under the pointer where it is, and stays inside the picture', () => {
     const start = clamp({ x: 150, y: 120, zoom: 2 })

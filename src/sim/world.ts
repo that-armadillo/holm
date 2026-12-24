@@ -61,6 +61,8 @@ export interface Town {
   rained: number
   /** The last year the god shook the ground here. */
   shaken: number
+  /** The last year the god sent the sea in here. */
+  swept: number
   gone: { year: number; event: number } | null
 }
 
@@ -144,6 +146,8 @@ export interface World {
   outcomes: Outcome[]
   /** Forest that lightning burned down. It grows back. */
   burnt: { x: number; y: number; year: number; event: number }[]
+  /** Land that used to be sea. */
+  raised: { x: number; y: number; event: number }[]
   /** Every name given to a person or a town, in order. */
   names: string[]
 }
@@ -313,6 +317,7 @@ export function addTown(w: World, site: Tile, tribe: { id: number }, name: strin
     boomUntil: 0,
     rained: -99,
     shaken: -99,
+    swept: -99,
     gone: null,
   }
   w.towns.push(town)
@@ -347,6 +352,7 @@ export function createWorld(seed: string): World {
     belief: BELIEF.start,
     outcomes: [],
     burnt: [],
+    raised: [],
     names: [],
   }
   w.tribes = [makeTribe(w, 0, styleA, temperA), makeTribe(w, 1, styleB, temperB)]

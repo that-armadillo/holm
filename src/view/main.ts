@@ -1,6 +1,6 @@
 import { NAME_STYLES } from '../data/names.ts'
 import { POWERS, type Power } from '../data/powers.ts'
-import { HEIGHT, WIDTH } from '../sim/island.ts'
+import { HEIGHT, tileAt, WIDTH } from '../sim/island.ts'
 import { YEARS } from '../sim/simulate.ts'
 import type { Intervention } from '../sim/world.ts'
 import { readActs, writeActs } from './acts.ts'
@@ -316,7 +316,7 @@ function closeStory(): void {
 function about(place: Place, now: Snapshot): string {
   const town = now.towns.find((t) => t.x === place.x && t.y === place.y)
   if (!town) return `In ${now.year}, nobody lives here yet.`
-  if (town.goneSince !== null) return `In ruins since ${town.goneSince}. The town was founded in ${town.founded}.`
+  if (town.goneSince !== null) return `${tileAt(now.island, town.x, town.y)!.land ? 'In ruins' : 'Under the sea. Empty'} since ${town.goneSince}. The town was founded in ${town.founded}.`
   const tribe = now.tribes[town.tribe]!
   const people = `${town.pop} people`
   const rule = town.freeUnder

@@ -93,6 +93,11 @@ const defs = {
     text: {
       smite: ['{founder} would not sleep another night in {from} after {cause}. A third of the town felt the same. They founded {town}, and kept the roofs low.'],
       quake: ['{founder} said that the ground in {from} could not be trusted after {cause}, and went to find some that could. {town} was founded on rock, and everyone jumped on it first.'],
+      ebb: [
+        '{cause} had left good black mud behind, and nobody owned it yet. {founder} got there first, from {from}, with a spade and forty friends. That was {town}.',
+        'People in {from} had watched the new land dry since {cause}. {founder} tested it by jumping, and did not sink. {town} was founded on the spot.',
+      ],
+      surge: ['{founder} had watched the water come up the path in {cause}, and left {from} without waiting to see it go down. {town} was founded after a long talk about how high was high enough.'],
       plain: [
         '{after}, {founder} led settlers out of {from} and founded {town}.',
         '{town} was founded by {founder} and some forty others from {from}.',
@@ -192,6 +197,7 @@ const defs = {
       flood: ['The barns had stood in water since {cause}, and the grain sprouted in the sacks. {dead} starved in {places}.'],
       smite: ['The winter stores had burned with everything else. Because of {cause}, {dead} people starved in {places}. Some of them had thanked the sky for missing them.'],
       quake: ['The barns of {places} had folded up like hats in {cause}. What was under them could not be dug out before the frost. {dead} starved.'],
+      surge: ['Barley does not grow in salt. After {cause} there was not enough dry field left around {places}, and {dead} starved. There was fish, but there had always been fish, and it had never been enough.'],
       river: ['The fields of {places} had been planted beside a river, and since {cause} there was no river. {dead} starved, within sight of the stones it used to run over.'],
       migrate: ['{town} had opened its doors after {cause}, and there was not enough for guests and family both. {dead} died.'],
       boom: ['The good years ended, as they do. {town} had fed itself on {cause} and built houses to match. Now {dead} starved.'],
@@ -222,6 +228,7 @@ const defs = {
         'The stranger had been cheerful and rather pale. After {cause}, {plague} was in {places}, and {dead} died. The blanket was burned, much too late.',
       ],
       quake: ['The wells ran brown after {cause}, and people drank from them because there was nothing else. {plague} took {dead} in {places}.'],
+      surge: ['The sea had got into the wells in {cause}. People drank what they could find instead, and {plague} took {dead} in {places}.'],
       plain: [
         '{plague} came to {places} and took {dead}. People traced it to {cause}.',
         '{dead} died of {plague} in {places}. It began with {cause}.',
@@ -292,6 +299,10 @@ const defs = {
         'There was nothing left of {town} to repair after {cause}. The {number} who had dug themselves out walked to {to}. One of them had saved a door key, and kept it.',
         '{town} had stood for {age} years, and fell in the time it takes to drop a cup. After {cause}, {number} people came to {to} with dust in their hair and asked to sit outdoors.',
       ],
+      surge: [
+        'What could still be seen of {town} after {cause} was mostly chimneys. The {number} who had got out in time came to {to}, and for years they complained about how dry it was.',
+        '{town} had stood beside the sea for {age} years, and now it stood under it. After {cause}, {number} people arrived in {to} on whatever floated. One family came on a door.',
+      ],
       any: [
         'By the end there were {number} people in {town}. They put out their fires and left for {to}. {cause} had finished the place, and everyone but these had admitted it sooner.',
         '{town} was given up, {age} years after it was founded. There had been too few hands since {cause}. The last {number} carried the door of the hall to {to} and hung it there.',
@@ -321,6 +332,9 @@ const defs = {
         '{town} and {foeTown} quarrelled over {matter}. {tribe} got the better of it. It was {after}.',
         'The quarrel this time was over {matter}. {town} won it, {foeTown} lost it, and {foe} did not forget.',
       ],
+      ebb: [
+        'There was new land since {cause}, so there had to be a quarrel about whose it was. {town} and {foeTown} began with the land and ended up with {matter}. {tribe} got it.',
+      ],
       drought: [
         '{town} and {foeTown} had always shared {matter}. Because of {cause} there was no longer enough to share. {tribe} took it all and posted a guard.',
       ],
@@ -345,6 +359,7 @@ const defs = {
       famine: [
         '{town} was hungry after {cause}, and {foeTown} had grain. {ruler} went in person to ask. {foe} said yes, and wrote down how much.',
       ],
+      ebb: ['After {cause} everyone came to look, and people from {town} and {foeTown} met while looking. {tribe} and {foe} made a pact that summer. The carts had to go around the crabs.'],
       boom: ['{town} had more than it could eat after {cause}. {tribe} carted the rest to {foeTown} and came home with iron, salt and new swear words.'],
       peace: ['{cause} had lasted long enough to be believed. {town} and {foeTown} opened a road between them and charged each other for using it.'],
       any: [
@@ -496,6 +511,7 @@ const defs = {
         'Both armies were drawn up at {town} when {captive}, taken in {cause}, sat down in the grass between them and began to eat lunch. Nobody wanted to be first to step over {captive}, so they made peace instead. {term}.',
       ],
       quake: ['It is hard to hold a grudge and a wall at the same time. After {cause}, {ruler} and {foeRuler} met at {town}, in the open, well away from the houses, and made peace. {term}.'],
+      surge: ['Both armies had got their feet wet in {cause}, and it is hard to hate anyone in wet socks. {ruler} and {foeRuler} met at {town}, on the driest hill there was, and made peace. {term}.'],
       plague: ['There were too few left to fight. After {cause}, {ruler} and {foeRuler} met at {town}, stood well apart, and made peace. {term}.'],
       famine: ['Nobody can march on an empty stomach. Because of {cause}, {tribe} and {foe} made peace at {town}. {term}.'],
       ruler: [
@@ -772,10 +788,60 @@ const defs = {
         'After {cause} a river came down through the fields of {places} and stayed. It took two sheds and a pig, and the barley has been better ever since.',
       ],
       'found:plain': ['After {cause} the river ran past {places}.'],
+      sea: [
+        'Since {cause} the river ended sooner, and the part of it that had run past {places} was gone. The mill was still there. The miller sat in front of it and explained to people how it had worked.',
+      ],
+      'sea:plain': ['After {cause} the river no longer came as far as {places}.'],
       far: [
         'After {cause} the river ran a different way to the sea. Nobody lived on either bank, so it was some years before anyone was lost because of it.',
       ],
       'far:plain': ['The river changed its bed after {cause}, a long way from anyone.'],
+    },
+  },
+  ebb: {
+    ref: 'the long ebb[ at {town}]',
+    weight: 3,
+    effects: { pride: 1 },
+    chapter: 'The Long Ebb',
+    text: {
+      bridge: [
+        'The sea went out in the night and did not come back. In the morning there was dry land all the way from {town} to {to}. A dog went over first, then the children, then everyone who had said that it was not safe.',
+      ],
+      'bridge:plain': ['The sea drew back, and people could walk from {town} to {to}.'],
+      isle: [
+        'Something came up out of the sea off {town}, shook the water off and turned out to be an island. The seals had it for a week. Then {tribe} rowed out and gave it a name, and after an argument they gave it another.',
+      ],
+      'isle:plain': ['A new island came up out of the sea off {town}.'],
+      shore: [
+        'The tide went out at {town} and kept going. {tribe} stood on the old beach for three days and waited for the trick. Then somebody planted a turnip.',
+        'Where there had been sea near {town} there was mud, and then there was grass, with fish in some odd places. {tribe} had never heard of a beach going anywhere. They moved the boats.',
+      ],
+      'shore:plain': ['The sea drew back near {town} and left new land behind.'],
+    },
+  },
+  surge: {
+    ref: 'the great tide[ at {town}]',
+    weight: 3,
+    effects: { weariness: 1 },
+    chapter: 'The Great Tide',
+    text: {
+      drowned: [
+        'The sea came up the main street of {town} one morning, quite slowly, like someone looking for an address. It did not leave again. {dead} drowned, most of them going back for something.',
+        'At {town} the tide came in past the boats, past the nets and past the doorsteps. {dead} drowned. On a clear day the roofs can still be seen.',
+      ],
+      'drowned:plain': ['The sea came in over {town} and stayed. {dead} drowned.'],
+      cut: [
+        'There had always been a road from {town} to {to}. Now there was a sea in the middle of it. People stood on both shores and waved, and then, since there was nothing more to say in waving, they went home.',
+      ],
+      'cut:plain': ['The sea came in between {town} and {to}.'],
+      fields: [
+        'The sea came in over the low fields of {places} and lay down there. People waited for it to go. They had already bought the seed.',
+      ],
+      'fields:plain': ['The sea took fields from {places}, and kept them.'],
+      far: [
+        'A piece of the island went under, out where nobody lived. In {town} they heard of it from a shepherd, who had come home early and would not sit near the soup.',
+      ],
+      'far:plain': ['The sea took a piece of the island, a long way from anyone in {town}.'],
     },
   },
   stranger: {

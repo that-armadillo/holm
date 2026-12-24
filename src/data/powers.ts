@@ -1,4 +1,4 @@
-export type Power = 'lightning' | 'quake' | 'rain' | 'stranger'
+export type Power = 'lightning' | 'quake' | 'rain' | 'stranger' | 'tide'
 
 export interface PowerDef {
   name: string
@@ -48,6 +48,14 @@ export const POWERS: Record<Power, PowerDef> = {
     aim: 'Pick a town to visit. A stranger brings an idea, a faith or a sickness, and does not say which.',
     nothing: 'No town is near enough for a stranger to find.',
   },
+  tide: {
+    name: 'Tide',
+    cost: 35,
+    reach: 4.5,
+    sight: 20,
+    aim: 'Pick water to drain it, or land to drown it. Only the seats of rulers stay dry.',
+    nothing: 'The sea will not move any further there.',
+  },
 }
 
 export const BELIEF = {
@@ -69,6 +77,12 @@ export const SOAKED = 4
 export const BARE = 40
 /** A town this close to the middle of a quake does not survive it, in tiles. */
 export const FLATTENED = 2
+/** A town that loses this share of what its land can feed has something to say about it. */
+export const SWEPT = 0.08
+/** How much better than it is new land looks to settlers, since nobody can say that it was theirs. */
+export const UNCLAIMED = 8
+/** How many times as far a town seems when the sea is in between. */
+export const OVERSEA = 2.5
 /** What a stranger carries. The rest of the time it is a sickness. */
 export const CARRIES = { idea: 0.45, faith: 0.3 }
 /** How many times as many people a town can feed once it farms in a new way. */

@@ -49,6 +49,7 @@ function hit(w: World, event: HistoryEvent, tribe: Tribe): boolean {
   if (event.type === 'rain') return nearHome(w, tribe).some((t) => t.rained === w.year)
   // Also a town that did not survive it.
   if (event.type === 'quake') return w.towns.some((t) => t.tribe === tribe.id && t.shaken === w.year)
+  if (event.type === 'surge') return w.towns.some((t) => t.tribe === tribe.id && t.swept === w.year)
   return event.tribe === tribe.id
 }
 
@@ -63,6 +64,10 @@ function kindOf(w: World, event: HistoryEvent, tribe: Tribe): MythKind {
     case 'quake':
       // One that hits nobody still shakes everybody.
       return !ours && hit(w, event, otherTribe(w, tribe)) ? 'justice' : 'quake'
+    case 'surge':
+      return !ours && hit(w, event, otherTribe(w, tribe)) ? 'justice' : 'sea'
+    case 'ebb':
+      return 'shore'
     case 'stranger':
       return event.key === 'sickness' || event.key === 'faith' ? event.key : 'idea'
     default:
@@ -74,12 +79,12 @@ function kindOf(w: World, event: HistoryEvent, tribe: Tribe): MythKind {
 export function witness(w: World, event: HistoryEvent, at: { x: number; y: number }, sight: number): void {
   // Decided for both before anything changes.
   const seen = w.tribes
-    .filter((tribe) => nearHome(w, tribe).some((t) => distance(t, at) <= sight) || (event.type === 'quake' && hit(w, event, tribe)))
+    .filter((tribe) => nearHome(w, tribe).some((t) => distance(t, at) <= sight) || ((event.type === 'quake' || event.type === 'surge') && hit(w, event, tribe)))
     .map((tribe) => ({ tribe, kind: kindOf(w, event, tribe) }))
   for (const { tribe, kind } of seen) {
     const weight = REGARD[kind]
     add(weight > 0 ? tribe.favour : tribe.wrath, event.id, Math.abs(weight))
-    if (tribe.defiant && (kind === 'fire' || kind === 'flood' || kind === 'quake')) {
+    if (tribe.defiant && (kind === 'fire' || kind === 'flood' || kind === 'quake' || kind === 'sea')) {
       tribe.defiant = false
       record(w, 'humbled', { town: capitalOf(w, tribe), tribe, causes: [event.id] })
     }
