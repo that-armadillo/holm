@@ -25,8 +25,9 @@ export interface Figure {
  * quake is for everyone who felt the ground move. shore is for land that came out
  * of the sea, and sea for land that went into it. idea, faith and sickness are
  * what a stranger brought, and only the tribe that opened the door tells those.
+ * silence is for a prayer that nobody answered.
  */
-export type MythKind = 'rain' | 'flood' | 'fire' | 'woods' | 'justice' | 'envy' | 'quake' | 'shore' | 'sea' | 'idea' | 'faith' | 'sickness'
+export type MythKind = 'rain' | 'flood' | 'fire' | 'woods' | 'justice' | 'envy' | 'quake' | 'shore' | 'sea' | 'idea' | 'faith' | 'sickness' | 'silence'
 
 export const MYTHS: Record<MythKind, [Figure, Figure]> = {
   rain: [
@@ -293,6 +294,28 @@ export const MYTHS: Record<MythKind, [Figure, Figure]> = {
       again: 'There was sickness in {town} again, and again somebody had let it in. {tribe} put a ring on the doorstep, in the hope that the Cold Bride would take it and stop looking.',
     },
   ],
+  silence: [
+    {
+      name: 'the Deaf Uncle',
+      told: [
+        'Nobody had answered {town} in {when}, and what they had asked for got bigger every time it was told. By now they had asked on their knees, in snow, for nine days.',
+        'There was an uncle up there, said {tribe}, who was fond of everybody and could not hear a word. The people of {place} had shouted at him until {when}. They called him the Deaf Uncle, and forgave him, more or less.',
+        '{foe} had got to the Deaf Uncle first, it now turned out, and had shouted into the good ear. {hero} had walked to {wrong} to try the other one. That was why people there spoke so loudly.',
+        'In {town} every prayer was said twice, the second time much louder and with gestures. Visitors took it for a quarrel. It had been {age} years, and nobody had turned round yet.',
+      ],
+      again: '{town} had asked again, and again there was nothing. The Deaf Uncle was nodding and smiling, said {tribe}, as he always did.',
+    },
+    {
+      name: 'the Woman at the Window',
+      told: [
+        'Everyone in {town} knew that nobody had answered in {when}. Some of them now said that they had seen a curtain move.',
+        'Somebody had been at home, said {tribe}. The people of {place} had knocked and knocked, and in {when} they had gone away, and she had stood there and watched them go. They called her the Woman at the Window, and waved at her, rather stiffly.',
+        'The Woman at the Window had only been shy, in the version they told now. {hero} had talked to her for a whole night at {wrong}, through the glass, and she had been about to open when {foe} laughed.',
+        'No house in {town} had a window on the side that faced the hill. People said that it was because of the wind. The wind had come from the other side for {age} years.',
+      ],
+      again: 'Nobody answered in {town} this time either. The Woman at the Window had drawn the curtains, said {tribe}, and they left her a note.',
+    },
+  ],
 }
 
 /** After about how many years each version is told. */
@@ -300,4 +323,4 @@ export const DRIFT = [25, 95, 190, 300]
 export const DRIFT_SPREAD = 18
 
 /** How much an act changes what a tribe thinks of the god. */
-export const REGARD: Record<MythKind, number> = { rain: 3, flood: -3, fire: -3, woods: -1, justice: 1.5, envy: -1, quake: -3, shore: 2, sea: -3, idea: 2, faith: 4, sickness: -2 }
+export const REGARD: Record<MythKind, number> = { rain: 3, flood: -3, fire: -3, woods: -1, justice: 1.5, envy: -1, quake: -3, shore: 2, sea: -3, idea: 2, faith: 4, sickness: -2, silence: -0.8 }

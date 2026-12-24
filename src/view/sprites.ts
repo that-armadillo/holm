@@ -16,6 +16,8 @@ const FAR = {
   charred: ['.d.', '.dS', '.d.'],
   grave: ['.k.', 'kkk', '.k.', '.k.'],
   skiff: ['..k..', '..kk.', '..kkk', 'ppppp', '.ppp.'],
+  flag: ['kvvv..', 'kvvvvv', 'kvvvVV', 'kVVV..', 'k.....', 'k.....', 'k.....'],
+  flag2: ['k.vvv.', 'kvvvvv', 'kvvvvV', 'k.VVV.', 'k.....', 'k.....', 'k.....'],
   gull: ['k...k', '.k.k.', '..k..'],
   gull2: ['.....', 'kkkkk', '..k..'],
   stranger: ['.l...', 'lhl.y', 'lllp.', 'lllp.', 'l.lp.'],
@@ -95,6 +97,8 @@ const NEAR = {
     '..l..l..p...',
     '..l..l..p...',
   ],
+  flag: ['kvvvv......', 'kvvvvvvv...', 'kvvvvvvvvvv', 'kvvvvvvvVVV', 'kVVvvvVVV..', 'kVVVVV.....', 'k..........', 'k..........', 'k..........', 'k..........', 'k..........', 'k..........', 'k..........'],
+  flag2: ['k...vvv....', 'kvvvvvvvv..', 'kvvvvvvvvvv', 'kvvvvvvvvVV', 'kVVvvvvVVV.', 'k..VVVVV...', 'k..........', 'k..........', 'k..........', 'k..........', 'k..........', 'k..........', 'k..........'],
   // People face right. They are only drawn from close by.
   stand: ['.tt.', '.hh.', 'cccc', 'cccc', '.cc.', '.ll.', '.ll.'],
   walk: ['.tt.', '.hh.', 'cccc', 'cccc', '.cc.', '.ll.', 'l..l'],
@@ -176,6 +180,8 @@ const COLOURS: Record<string, string> = {
   l: '#3a2a3a',
   L: '#5a4460',
   n: '#8d7562',
+  v: '#8df3ff',
+  V: '#3fb4cc',
 }
 
 export const ROOFS = [
@@ -183,6 +189,8 @@ export const ROOFS = [
   { r: '#6f5cc4', R: '#463a8c', f: '#6f5cc4' },
 ]
 export const CLOTHES = ['#bf3340', '#5443b8']
+/** The house of the family that is followed. */
+export const KIN_ROOF = { r: '#4cc3d9', R: '#23809a' }
 export const FREE_ROOF = { r: '#e9c46a', R: '#b08a3c', f: '#ffffff' }
 export const LEAVES = { oak: { n: '#4a8042', N: '#2f5f3b' }, pine: { n: '#33684a', N: '#234c3f' } }
 export const DRY_LEAVES = { oak: { n: '#8b8a3f', N: '#686a35' }, pine: { n: '#57703f', N: '#3f5437' } }

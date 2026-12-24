@@ -21,8 +21,14 @@ export interface Tile {
   fertile: number
 }
 
+/** How the land lies. A chain is several islands with narrow water in between. */
+export type Kind = 'round' | 'long' | 'chain' | 'volcano'
+
 /** Never changed in place: when the land moves there is a new island, so that every year can keep its own. */
 export interface Island {
+  kind: Kind
+  /** The mouth of the volcano, if there is one. */
+  crater: { x: number; y: number } | null
   tiles: Tile[]
   /** What has moved since the beginning. Two islands of one seed with the same shape are the same. */
   shape: string
@@ -61,24 +67,98 @@ const RUGGED = 4
 /** How round the corners of the map are, in tiles. */
 const CORNER = 11
 
+/** The ground before chance has been at it, and how much chance may change. */
+interface Plan {
+  lift(x: number, y: number): number
+  rough: number
+}
+
+/** The ways a long island or a chain can lie: along the map, or slanted. */
+const LIES = [[1, 0], [0.96, 0.28], [0.96, -0.28], [0.8, 0.6], [0.8, -0.6]] as const
+/** How wide the water between two islands of a chain is at least, in tiles. */
+const STRAIT = 3
+/** An island of a chain that is smaller than this is only a rock, and left out. */
+const ROCK = 14
+
+/** From the middle of the map, along and across the way the island lies. Bent, since nothing on a map is straight. */
+function lie(rng: Rng): (x: number, y: number) => { along: number; across: number } {
+  const [cos, sin] = rng.pick(LIES, 'lie')
+  const bend = rng.between(-0.016, 0.016, 'bend')
+  return (x, y) => {
+    const east = x - (WIDTH - 1) / 2
+    const south = (y - (HEIGHT - 1) / 2) * 1.6
+    const along = east * cos + south * sin
+    return { along, across: south * cos - east * sin + bend * (along * along - 200) }
+  }
+}
+
+const PLANS: Record<Kind, (rng: Rng, crater: { x: number; y: number }) => Plan> = {
+  round: () => ({
+    lift: (x, y) => (1 - length((x + 0.5) / WIDTH - 0.5, (y + 0.5) / HEIGHT - 0.5) * 2.1) * 0.75 + 0.08,
+    rough: 0.9,
+  }),
+  long(rng) {
+    const at = lie(rng)
+    return {
+      lift(x, y) {
+        const { along, across } = at(x, y)
+        return 0.68 - length(along / 27, across / 8) * 0.6
+      },
+      rough: 0.55,
+    }
+  },
+  chain(rng) {
+    const at = lie(rng)
+    const count = rng.int(3, 5, 'islands')
+    const islands = Array.from({ length: count }, (_, i) => ({
+      along: ((i + 0.5) / count - 0.5) * 50 + rng.between(-2, 2, 'isle along', i),
+      // To one side and then the other, so that there is room for all of them.
+      across: (i % 2 ? 1 : -1) * rng.between(2, 9, 'isle across', i),
+      size: rng.between(8.5, 12.5, 'isle size', i),
+    }))
+    return {
+      lift(x, y) {
+        const here = at(x, y)
+        const shores = islands.map((o) => length(here.along - o.along, here.across - o.across) - o.size).sort((a, b) => a - b)
+        // Halfway between two of them there is always water.
+        const between = Math.max(0, STRAIT - (shores[1]! - shores[0]!))
+        return 0.12 - shores[0]! * 0.055 - between * 0.35
+      },
+      rough: 0.5,
+    }
+  },
+  volcano(_, crater) {
+    return {
+      lift(x, y) {
+        const away = distance({ x, y }, crater)
+        // Steep near the top, and the top itself is a hole.
+        return away < 1 ? 0.8 : 0.78 - away * 0.034 + Math.max(0, 8 - away) * 0.06
+      },
+      rough: 0.4,
+    }
+  },
+}
+
 export function createIsland(rng: Rng): Island {
+  const luck = rng.roll('kind')
+  const kind: Kind = luck < 0.31 ? 'round' : luck < 0.52 ? 'long' : luck < 0.76 ? 'chain' : 'volcano'
+  const top = { x: rng.int(22, 29, 'crater x'), y: rng.int(12, 15, 'crater y') }
+  const { lift, rough } = PLANS[kind](rng, top)
   const tiles: Tile[] = []
   for (let y = 0; y < HEIGHT; y++) {
     for (let x = 0; x < WIDTH; x++) {
-      const nx = (x + 0.5) / WIDTH - 0.5
-      const ny = (y + 0.5) / HEIGHT - 0.5
-      const falloff = 1 - length(nx, ny) * 2.1
       // The ground sinks towards the edge of the map, or the coast would be cut off straight there.
+      // Faster where high ground can lie close to it.
       const sideways = Math.max(0, CORNER - Math.min(x, WIDTH - 1 - x))
       const upright = Math.max(0, CORNER - Math.min(y, HEIGHT - 1 - y) * 1.6)
       const margin = CORNER - length(sideways, upright) - noise(rng, 'shelf', x / 5, y / 3) * RUGGED
-      const sinks = Math.max(0, SHELF - margin) * (0.52 / SHELF)
-      const height = falloff * 0.75 + (noise(rng, 'height', x / 9, y / 6) - 0.5) * 0.9 + 0.08 - sinks
+      const sinks = Math.max(0, SHELF - margin) * ((kind === 'round' ? 0.52 : 1.1) / SHELF)
+      const height = lift(x, y) + (noise(rng, 'height', x / 9, y / 6) - 0.5) * rough - sinks
       tiles.push({ x, y, height, land: height > 0.12, river: false, flowsTo: null, forest: false, coast: false, mass: 0, soil: 0, fertile: 0 })
     }
   }
-  const island: Island = { tiles, shape: '' }
-  keepLargestLandmass(island)
+  const island: Island = { kind, crater: kind === 'volcano' ? top : null, tiles, shape: '' }
+  keepLargest(island, kind === 'chain' ? ROCK : Infinity)
   survey(island)
   carveRivers(rng, island)
   for (const t of tiles) {
@@ -145,12 +225,13 @@ function noise(rng: Rng, name: string, x: number, y: number): number {
   return top * (1 - fy) + bottom * fy
 }
 
-function keepLargestLandmass(island: Island): void {
+/** Drowns every piece of land but the largest, and those of at least `enough` tiles. */
+function keepLargest(island: Island, enough: number): void {
   survey(island)
   const sizes = new Map<number, number>()
   for (const { mass } of island.tiles) if (mass > 0) sizes.set(mass, (sizes.get(mass) ?? 0) + 1)
   const [largest] = [...sizes].reduce((a, b) => (b[1] > a[1] ? b : a))
-  for (const t of island.tiles) t.land = t.mass === largest
+  for (const t of island.tiles) t.land = t.mass === largest || (sizes.get(t.mass) ?? 0) >= enough
 }
 
 /** Floods the land inward from the sea, lowest first, so every river has a way out. */
@@ -273,7 +354,7 @@ export function moveRiver(rng: Rng, island: Island, at: { x: number; y: number }
     )
     if (!course || course.length - 2 < NOTICED) continue
 
-    const moved: Island = { tiles: copy(island), shape: `${island.shape}/${named(course)}` }
+    const moved: Island = { ...island, tiles: copy(island), shape: `${island.shape}/${named(course)}` }
     for (const t of bed) Object.assign(tileAt(moved, t.x, t.y)!, { river: false, flowsTo: null })
     lay(moved, course)
     water(moved)
@@ -300,7 +381,7 @@ export interface Tide {
  */
 export function turnTide(rng: Rng, island: Island, at: { x: number; y: number }, reach: number, seats: { x: number; y: number }[], taken: { x: number; y: number }[]): Tide | undefined {
   const rises = !tileAt(island, at.x, at.y)!.land
-  const next: Island = { tiles: copy(island), shape: island.shape }
+  const next: Island = { ...island, tiles: copy(island) }
   const turning = next.tiles.filter((t) => {
     if (t.land === rises || (!isAt([at], t) && distance(t, at) + rng.roll('tide', t.x, t.y) * RAGGED > reach)) return false
     // There is always sea along the glass.

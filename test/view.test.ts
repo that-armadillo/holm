@@ -3,7 +3,8 @@ import { RULES, simulate, YEARS } from '../src/sim/simulate.ts'
 import { ART_W, inSea } from '../src/view/bottle.ts'
 import { readActs, readCode, writeActs, writeCode, type Recipe } from '../src/view/acts.ts'
 import { clamp, MAX_ZOOM, project, unproject, WHOLE, zoomAt } from '../src/view/camera.ts'
-import { createHistory } from '../src/view/history.ts'
+import { familyOf, homeOf, householdsOf, livingIn } from '../src/view/family.ts'
+import { askedIn, createHistory } from '../src/view/history.ts'
 import { onWay } from '../src/view/life.ts'
 import { People } from '../src/view/people.ts'
 import { leadsTo, loadShelf, shelve, storeShelf } from '../src/view/shelf.ts'
@@ -227,6 +228,94 @@ describe('a road', () => {
     }
     expect(onWay(a, b, 0).x).toBeCloseTo(a.x)
     expect(onWay(a, b, 1).y).toBeCloseTo(b.y)
+  })
+})
+
+describe('a family', () => {
+  const picked = SEEDS.slice(0, 12).flatMap((seed) => {
+    const history = createHistory(seed)
+    return history.snapshots[119]!.towns.flatMap((town) => householdsOf(history, town, 120).map((family) => ({ history, family })))
+  })
+
+  it('can be picked in every town that is lived in, and is the same family every time', () => {
+    for (const { history, family } of picked) {
+      expect(livingIn(family, 120).length).toBeGreaterThan(0)
+      expect(familyOf(history, family.kin)).toEqual(family)
+    }
+    const history = createHistory('holm')
+    for (const town of history.snapshots[119]!.towns) expect(householdsOf(history, town, 120).length > 0, town.name).toBe(town.goneSince === null)
+  })
+
+  it('lives where there is a town, and usually lasts', () => {
+    for (const { history, family } of picked) {
+      for (let year = family.kin.year; year <= YEARS; year += 7) {
+        const towns = history.snapshots[year - 1]!.towns
+        for (const p of livingIn(family, year)) expect(towns.find((t) => t.id === homeOf(p, year))?.goneSince, `${history.world.seed}, ${year}, ${p.name}`).toBeNull()
+      }
+    }
+    const lasting = picked.filter(({ family }) => livingIn(family, YEARS).length > 0).length / picked.length
+    expect(lasting).toBeGreaterThan(0.6)
+    expect(lasting).toBeLessThan(0.95)
+  })
+
+  it('lives through what the simulation says, in words that are filled in', () => {
+    const met = new Set<string>()
+    for (const { history, family } of picked) {
+      expect(family.lines.map((l) => l.year)).toEqual(family.lines.map((l) => l.year).toSorted((a, b) => a - b))
+      for (const { text, year, event } of family.lines) {
+        expect(text).not.toMatch(/[{}[\]]|undefined|NaN/)
+        if (!event) continue
+        expect(event).toBe(history.world.events[event.id])
+        expect(event.year).toBe(year)
+        met.add(event.type)
+      }
+    }
+    for (const type of ['plague', 'famine', 'raid', 'feud', 'peace', 'settle']) expect(met).toContain(type)
+  })
+
+  it('keeps its past when the god acts, and can lose its future', () => {
+    let changed = 0
+    for (const { history, family } of picked.slice(0, 40)) {
+      const { seed } = history.world
+      const { x, y } = family.kin
+      const struck = familyOf(createHistory(seed, [{ power: 'lightning', year: 200, x, y }]), family.kin)!
+      const before = (f: typeof family) => f.lines.filter((l) => l.year < 200).map((l) => l.text)
+      expect(before(struck), seed).toEqual(before(family))
+      if (JSON.stringify(struck.people) !== JSON.stringify(family.people)) changed++
+    }
+    expect(changed).toBeGreaterThan(10)
+  })
+
+  it('travels in the address, and changes nothing about the world', () => {
+    const kin = { year: 91, x: 12, y: 8, house: 2 }
+    const code = writeCode({ seed: 'one', rules: RULES, acts: [], kin })
+    expect(code).toBe(`seed=one&rules=${RULES}&kin=91.12.8.2`)
+    expect(readCode(code)!.kin).toEqual(kin)
+    for (const wrong of ['91.12.8', '0.1.1.1', '91.60.8.1', '91.12.8.3', 'x.1.1.1', '91.12.8.-1']) expect(readCode(`seed=one&kin=${wrong}`)!.kin, wrong).toBeUndefined()
+    // The same world with someone else to follow takes its place on the shelf.
+    expect(shelve([writeCode({ seed: 'one', rules: RULES, acts: [] })], code)).toEqual([code])
+  })
+})
+
+describe('big moments', () => {
+  it('are the years in which every war begins, and few enough to slow down for', () => {
+    for (const seed of SEEDS) {
+      const { moments, world } = createHistory(seed)
+      for (const e of world.events) if (e.type === 'feud' || e.type === 'eruption') expect(moments).toContain(e.year)
+      expect(moments.size, seed).toBeLessThan(26)
+    }
+  })
+})
+
+describe('what towns ask for', () => {
+  it('can be seen until it is heard or the time is up', () => {
+    const { world } = createHistory('holm')
+    expect(world.prayers.length).toBeGreaterThan(3)
+    for (const p of world.prayers) {
+      expect(askedIn(world, p.year)).toContain(p)
+      expect(askedIn(world, p.year - 1)).not.toContain(p)
+      expect(askedIn(world, p.ended?.year ?? p.until)).not.toContain(p)
+    }
   })
 })
 

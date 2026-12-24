@@ -69,6 +69,8 @@ export const BELIEF = {
   seen: 20,
   /** How many times as much an act is worth when it saves people. */
   mercy: 2,
+  /** Gained on top of that by doing what a town has asked for. */
+  answer: 12,
 }
 
 /** For how many years a rain keeps the fields wet. Raining again within that time floods. */
@@ -83,6 +85,8 @@ export const SWEPT = 0.08
 export const UNCLAIMED = 8
 /** How many times as far a town seems when the sea is in between. */
 export const OVERSEA = 2.5
+/** The same on a chain of islands, where everybody has a boat. */
+export const FERRIED = 1.4
 /** What a stranger carries. The rest of the time it is a sickness. */
 export const CARRIES = { idea: 0.45, faith: 0.3 }
 /** How many times as many people a town can feed once it farms in a new way. */

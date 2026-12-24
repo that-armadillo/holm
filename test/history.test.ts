@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { consequences, tell } from '../src/chronicle/tell.ts'
 import { MYTHS } from '../src/data/myths.ts'
 import { NAME_STYLES } from '../src/data/names.ts'
-import { HEIGHT, sameLand, tileAt, WIDTH, type Island } from '../src/sim/island.ts'
+import { distance, HEIGHT, sameLand, tileAt, WIDTH, type Island } from '../src/sim/island.ts'
 import { aimAt, RULES, simulate } from '../src/sim/simulate.ts'
 import type { Intervention, World } from '../src/sim/world.ts'
 
@@ -70,7 +70,7 @@ describe('the simulation', () => {
   })
 
   it('gives every event an earlier cause, except weather, sickness, age, arrivals and the god', () => {
-    const uncaused = new Set(['landing', 'drought', 'flood', 'boom', 'plague', 'ruler', 'smite', 'rain', 'wildfire', 'quake', 'stranger'])
+    const uncaused = new Set(['landing', 'drought', 'flood', 'boom', 'plague', 'ruler', 'smite', 'rain', 'wildfire', 'quake', 'stranger', 'eruption'])
     for (const w of worlds) {
       for (const e of w.events) {
         if (e.causes.length === 0) expect(uncaused, `${w.seed}, ${e.year}`).toContain(e.type)
@@ -86,6 +86,101 @@ describe('the island', () => {
       const { tiles } = simulate(seed, [], 1).island
       expect(tiles.filter((t) => t.land && (t.x === 0 || t.y === 0 || t.x === WIDTH - 1 || t.y === HEIGHT - 1)), seed).toEqual([])
     }
+  })
+})
+
+describe('the kinds of island', () => {
+  const lands = Array.from({ length: 80 }, (_, i) => simulate(`seed ${i}`, [], 1).island)
+  const of = (kind: Island['kind']) => lands.filter((island) => island.kind === kind)
+  const pieces = (island: Island) => new Set(island.tiles.filter((t) => t.land).map((t) => t.mass)).size
+
+  it('all come up, and only a chain is in pieces', () => {
+    for (const kind of ['round', 'long', 'chain', 'volcano'] as const) expect(of(kind).length, kind).toBeGreaterThan(8)
+    for (const island of lands) {
+      if (island.kind === 'chain') expect(pieces(island)).toBeGreaterThan(1)
+      else expect(pieces(island)).toBe(1)
+      expect(island.crater !== null).toBe(island.kind === 'volcano')
+      expectRiversToReachTheSea(island, island.kind)
+    }
+  })
+
+  it('are big enough to live on', () => {
+    for (const w of worlds) expect(w.towns.length, `${w.seed}, ${w.island.kind}`).toBeGreaterThan(5)
+  })
+
+  it('keep the mountain on fire to themselves, and towns off its slopes', () => {
+    let woke = 0
+    for (const w of worlds) {
+      const eruptions = w.events.filter((e) => e.type === 'eruption')
+      if (!w.island.crater) expect(eruptions, w.seed).toEqual([])
+      else for (const t of w.towns.slice(2)) expect(distance(t, w.island.crater), w.seed).toBeGreaterThanOrEqual(7)
+      woke += eruptions.length
+    }
+    expect(woke).toBeGreaterThan(5)
+  })
+})
+
+describe('a prayer', () => {
+  const open = (w: World) => w.prayers.filter((p) => !p.ended)
+
+  /** Answers every prayer of this kind on its own, the year after it was made. */
+  const answered = (kind: 'rain' | 'revenge' | 'sign') =>
+    worlds.slice(0, 20).flatMap((w) =>
+      w.prayers
+        .filter((p) => p.kind === kind && p.year > 60 && p.year < 480)
+        .slice(0, 2)
+        .flatMap((p) => {
+          const own = w.towns[p.town]!
+          const before = simulate(w.seed, [], p.year)
+          const foe = before.towns[before.tribes[1 - p.tribe]!.capital]!
+          const power = ({ rain: 'rain', revenge: 'lightning', sign: 'stranger' } as const)[kind]
+          const at = kind === 'revenge' ? foe : own
+          const after = simulate(w.seed, [{ power, year: p.year + 1, x: at.x, y: at.y }], p.year + 1)
+          return after.outcomes[0]!.event === null ? [] : [{ before, after, p, now: after.prayers.find((o) => o.event === p.event)! }]
+        }),
+    )
+
+  it('is for rain, revenge or a sign, and each tribe has one at a time', () => {
+    expect(new Set(worlds.flatMap((w) => w.prayers.map((p) => p.kind)))).toEqual(new Set(['rain', 'revenge', 'sign']))
+    for (const seed of SEEDS.slice(0, 8)) {
+      simulate(seed, [], undefined, (w) => expect(new Set(open(w).map((p) => p.tribe)).size).toBe(open(w).length))
+    }
+  })
+
+  it('is heard when what was asked for comes, and people are grateful', () => {
+    for (const kind of ['rain', 'revenge'] as const) {
+      const all = answered(kind)
+      expect(all.length, kind).toBeGreaterThan(5)
+      for (const { after, p, now } of all) {
+        expect(now.ended, `${after.seed}, ${p.year}`).toEqual({ year: p.year + 1, how: 'heard' })
+        const answer = after.events.find((e) => e.type === 'answer' && e.causes[0] === p.event)!
+        expect(answer.causes).toEqual([p.event, after.outcomes[0]!.event])
+        expect(after.tribes[p.tribe]!.favour.some((f) => f.event === answer.id)).toBe(true)
+      }
+    }
+    // A stranger can bring a sickness, and that is not what anyone meant.
+    const signs = answered('sign')
+    for (const { after, now } of signs) {
+      const ill = after.events.find((e) => e.type === 'stranger')!.key === 'sickness'
+      expect(now.ended!.how).toBe(ill ? 'dropped' : 'heard')
+    }
+    expect(new Set(signs.map(({ now }) => now.ended!.how))).toEqual(new Set(['heard', 'dropped']))
+  })
+
+  it('that nobody hears is only held against a god they know', () => {
+    for (const w of worlds) {
+      expect(w.prayers.some((p) => p.ended?.how === 'unheard'), w.seed).toBe(true)
+      expect(w.events.filter((e) => e.type === 'unheard' || e.type === 'answer')).toEqual([])
+    }
+    const silences = SEEDS.slice(0, 15).map(meddle).filter((w) => w.events.some((e) => e.type === 'unheard'))
+    expect(silences.length).toBeGreaterThan(3)
+    for (const w of silences) expect(w.tribes.some((t) => t.myths.some((m) => m.kind === 'silence'))).toBe(true)
+  })
+
+  it('depends on what became of the last one', () => {
+    const moods = (all: World[]) => new Set(all.flatMap((w) => w.events.filter((e) => e.type === 'prayer').map((e) => e.key!.split(' ')[1])))
+    expect(moods(worlds)).toEqual(new Set(['first', 'unheard']))
+    expect(moods(SEEDS.slice(0, 15).map(meddle))).toContain('heard')
   })
 })
 
@@ -108,6 +203,7 @@ describe('the rules version', () => {
   const FINGERPRINTS: Record<number, string> = {
     1: '32ca4151e751126b',
     2: '8515ab6f2746a94c',
+    3: '207d57d0d3b3f3d9',
   }
 
   it('is raised whenever histories change', () => {
@@ -289,21 +385,21 @@ describe('the tide', () => {
   })
 
   it('can cut the island in two, and join it again', () => {
-    // A narrow island: two tides are enough.
+    // A narrow island: three tides are enough.
     const cut: Intervention[] = []
-    for (let year = 61; !simulate('seed 20', cut, year).events.some((e) => e.key === 'cut'); year++) {
+    for (let year = 61; !simulate('seed 2', cut, year).events.some((e) => e.key === 'cut'); year++) {
       expect(year).toBeLessThan(65)
-      const { island } = simulate('seed 20', cut, year)
-      const left = island.tiles.filter((t) => t.x === 10 && t.land)
-      cut.push({ year: year + 1, power: 'tide', x: 10, y: left[Math.min(1, left.length - 1)]!.y })
+      const { island } = simulate('seed 2', cut, year)
+      const left = island.tiles.filter((t) => t.x === 22 && t.land)
+      cut.push({ year: year + 1, power: 'tide', x: 22, y: left[Math.min(1, left.length - 1)]!.y })
     }
     const last = cut.at(-1)!
-    const apart = simulate('seed 20', cut, last.year)
+    const apart = simulate('seed 2', cut, last.year)
     const { town, vars } = apart.events.find((e) => e.key === 'cut')!
     const [here, there] = [apart.towns[town!]!, apart.towns.find((t) => t.name === vars.to)!]
     expect(sameLand(apart.island, here, there)).toBe(false)
 
-    const mended = simulate('seed 20', [...cut, { ...last, year: 150 }], 150)
+    const mended = simulate('seed 2', [...cut, { ...last, year: 150 }], 150)
     expect(mended.events.find((e) => e.type === 'ebb')!.key).toBe('bridge')
   })
 })

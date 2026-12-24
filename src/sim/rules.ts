@@ -1,5 +1,5 @@
 import { IDEAS, MATTERS, ORIGINS, PEACE_TERMS, PLAGUES, RELATIONS, WONDERS } from '../data/names.ts'
-import { BARE, BELIEF, BETTER_FIELDS, CARRIES, FLATTENED, OVERSEA, POWERS, SOAKED, SWEPT, UNCLAIMED, type Power } from '../data/powers.ts'
+import { BARE, BELIEF, BETTER_FIELDS, CARRIES, FERRIED, FLATTENED, OVERSEA, POWERS, SOAKED, SWEPT, UNCLAIMED, type Power } from '../data/powers.ts'
 import { around, distance, moveRiver, sameLand, tileAt, turnTide, type Tide, type Tile } from './island.ts'
 import {
   add,
@@ -30,12 +30,13 @@ import {
   type World,
 } from './world.ts'
 import { boldness, devotion, witness } from './faith.ts'
+import { hear } from './prayers.ts'
 import { EVENTS } from '../data/events.ts'
 
 const aggression = (t: Tribe) => t.temperament.aggression * t.ruler.trait.aggression * boldness(t)
 /** Paths wear in over time, so the far side of the island gets closer. */
 const near = (w: World, a: Town, b: Town) =>
-  distance(a, b) * (sameLand(w.island, a, b) ? 1 : OVERSEA) <= 16 + Math.min(24, w.year / 10)
+  distance(a, b) * (sameLand(w.island, a, b) ? 1 : w.island.kind === 'chain' ? FERRIED : OVERSEA) <= 16 + Math.min(24, w.year / 10)
 const byId = (w: World, id: number) => w.towns[id]!
 
 function strongest<T>(items: T[], value: (item: T) => number): T | undefined {
@@ -96,6 +97,7 @@ export function intervene(w: World, act: Intervention): void {
   w.belief = Math.min(BELIEF.most, w.belief - cost + seenBy * BELIEF.seen * worth)
   w.outcomes.push({ act, event: event.id })
   witness(w, event, at, sight)
+  hear(w, event, at, sight)
 }
 
 const nearest = <T extends { x: number; y: number }>(items: T[], to: { x: number; y: number }) => strongest(items, (t) => -distance(t, to))
@@ -435,7 +437,7 @@ export function plague(w: World): void {
   for (const town of livingTowns(w)) {
     const partner = w.pact?.towns.includes(town.id) ? byId(w, w.pact.towns.find((id) => id !== town.id)!) : undefined
     const weak = recent(w, town, ['famine', 'migrate'], 4)
-    const ruined = recent(w, town, ['raid', 'repelled', 'flood', 'conquest', 'quake', 'surge'], 3)
+    const ruined = recent(w, town, ['raid', 'repelled', 'flood', 'conquest', 'quake', 'surge', 'eruption'], 3)
     const risk = 0.0007 + (ruined ? 0.012 : 0) + (partner ? 0.006 : 0) + (weak ? 0.02 : 0) + (town.pop > 700 ? 0.002 : 0)
     if (!w.rng.chance(risk, 'plague', w.year, town.x, town.y)) continue
 
@@ -448,6 +450,34 @@ export function plague(w: World): void {
     }
     return
   }
+}
+
+/** How far the ash of an eruption falls on towns and on woods, in tiles. */
+const ASHFALL = 12
+const SCORCHED = 7
+
+/** Only on an island with a volcano. The ash is good for the fields, some years later. */
+export function erupt(w: World): void {
+  const { crater } = w.island
+  if (!crater || w.year < 40) return
+  const last = w.events.findLast((e) => e.type === 'eruption')
+  if ((last && w.year - last.year < 70) || !w.rng.chance(1 / 60, 'eruption', w.year)) return
+  const towns = livingTowns(w).sort((a, b) => distance(a, crater) - distance(b, crater))
+  const under = towns.filter((t) => distance(t, crater) <= ASHFALL)
+  const town = towns[0]!
+  const event = record(w, 'eruption', {
+    town,
+    tribe: tribeOf(w, town),
+    key: under.length > 0 ? 'ash' : 'far',
+    vars: under.length > 0 ? { places: places(under), dead: under.reduce((sum, t) => sum + kill(t, 0.1), 0) } : {},
+  })
+  for (const t of under) {
+    t.food *= 0.4
+    add(t.hunger, event.id, 4)
+    if (t !== town) add(t.unrest, event.id, 1)
+  }
+  for (const t of w.island.tiles) if (t.forest && distance(t, crater) <= SCORCHED) w.burnt.push({ x: t.x, y: t.y, year: w.year, event: event.id })
+  if (under.length > 0) w.unexplained.push(event.id)
 }
 
 /** A sickness breaks out in this town, and the towns that can be walked to from there may catch it. */
@@ -534,7 +564,7 @@ export function settle(w: World): void {
 
       const ruin = w.towns.findLast((t) => t.gone && t.x === site.x && t.y === site.y)
       const shore = w.raised.find((t) => t.x === site.x && t.y === site.y)?.event
-      const push = recent(w, from, ['smite', 'quake', 'surge', 'famine', 'plague', 'flood', 'raid', 'boom', 'depose', 'peace', 'rain'], 18) ?? recent(w, from, ['ruler'], 4)
+      const push = recent(w, from, ['smite', 'quake', 'surge', 'eruption', 'famine', 'plague', 'flood', 'raid', 'boom', 'depose', 'peace', 'rain'], 18) ?? recent(w, from, ['ruler'], 4)
       const settlers = Math.round(from.pop * 0.25)
       from.pop -= settlers
       const town = addTown(w, site, tribe, ruin?.name ?? townName(w, tribe.style, site), settlers, 0)
@@ -542,7 +572,7 @@ export function settle(w: World): void {
         town,
         tribe,
         causes: ruin ? [ruin.gone!.event, push?.id] : [shore ?? push?.id ?? from.foundedBy, ...(shore === undefined ? [] : [push?.id])],
-        ...(ruin && { key: 'ruins' }),
+        ...(ruin ? { key: 'ruins' } : !sameLand(w.island, from, site) && { key: 'oversea' }),
         vars: {
           from: from.name,
           founder: personName(w, tribe.style, 'founder', w.year, tribe.id),
@@ -559,6 +589,7 @@ function bestSite(w: World, from: Town): Tile | undefined {
   const open = w.island.tiles.filter((t) => {
     if (!t.land || t.river || distance(t, from) > 15) return false
     if (livingTowns(w).some((o) => distance(o, t) < 7)) return false
+    if (w.island.crater && distance(w.island.crater, t) < SCORCHED) return false
     // A town under the sea is in nobody's way.
     const ruin = w.towns.findLast((o) => o.gone && distance(o, t) < 7 && tileAt(w.island, o.x, o.y)!.land)
     return !ruin || (w.year - ruin.gone!.year > 30 && ruin.x === t.x && ruin.y === t.y)
@@ -572,9 +603,9 @@ export function leave(w: World): void {
   for (const town of livingTowns(w)) {
     const tribe = tribeOf(w, town)
     if (tribe.capital === town.id || w.year <= town.boomUntil) continue
-    const blow = recent(w, town, ['famine', 'plague', 'flood', 'smite', 'quake', 'surge', 'raid'], 6)
+    const blow = recent(w, town, ['famine', 'plague', 'flood', 'smite', 'quake', 'surge', 'eruption', 'raid'], 6)
     if (town.pop < 55 && w.year - town.founded > 12) {
-      abandon(w, town, w.events.findLast((e) => e.town === town.id && !['migrate', 'rain', 'wildfire', 'river', 'stranger', 'ebb'].includes(e.type))!.id)
+      abandon(w, town, w.events.findLast((e) => e.town === town.id && !['migrate', 'rain', 'wildfire', 'river', 'stranger', 'ebb', 'prayer', 'answer', 'unheard'].includes(e.type))!.id)
       continue
     }
     if (!blow) continue
@@ -598,6 +629,7 @@ export function leave(w: World): void {
       town: haven,
       tribe,
       ...(foreign && { foe: host, key: 'welcome' }),
+      ...(!sameLand(w.island, town, haven) && { key: foreign ? 'welcomeOversea' : 'oversea' }),
       causes: [blow.id],
       vars: { from: town.name, number },
     })
@@ -862,7 +894,7 @@ function reunite(w: World, town: Town, tribe: Tribe, free: NonNullable<Town['fre
     return
   }
   const reason =
-    recent(w, town, ['famine', 'plague', 'flood', 'smite', 'quake', 'surge'], 3) ?? recent(w, capitalOf(w, tribe), ['ruler', 'exile'], 3)
+    recent(w, town, ['famine', 'plague', 'flood', 'smite', 'quake', 'surge', 'eruption'], 3) ?? recent(w, capitalOf(w, tribe), ['ruler', 'exile'], 3)
   if (!reason || reason.year <= free.year || !w.rng.chance(0.12, 'rejoin', w.year, town.id)) return
   town.free = null
   record(w, 'rejoin', { town, tribe, causes: [reason.id, free.event], vars: { age } })
@@ -894,7 +926,7 @@ export function meet(w: World): void {
     tribe,
     foe,
     causes: [byId(w, foe.capital).foundedBy],
-    key: friendly ? 'friendly' : 'hostile',
+    key: `${friendly ? 'friendly' : 'hostile'}${sameLand(w.island, from, capitalOf(w, foe)) ? '' : 'Oversea'}`,
     vars: { walker: personName(w, tribe.style, 'walker', w.year), foeTown: capitalOf(w, foe).name },
   })
   if (!friendly) add(foe.grudge, event.id, 2.5)
@@ -928,6 +960,7 @@ export function neighbours(w: World): void {
         tribe: tribeOf(w, guest),
         foe: tribeOf(w, host),
         causes: [reason?.id ?? borderReason(w, [a, b], newer)],
+        ...(reason?.type !== 'famine' && !sameLand(w.island, guest, host) && { key: 'oversea' }),
         vars: { foeTown: host.name },
       })
       w.pact = { event: event.id, year: w.year, towns: [guest.id, host.id], owed: reason?.type === 'famine' }
@@ -1037,13 +1070,14 @@ function raid(w: World): void {
   const captain = veteran?.home === from.id ? veteran.name : personName(w, attacker.style, 'captain', w.year)
   attacker.captain = odds < 0.8 ? null : { name: captain, home: from.id, year: w.year }
   const common = { town, tribe: attacker, foe: defender }
+  const oversea = !sameLand(w.island, from, town)
   const base = { captain, from: from.name }
 
   if (odds < 0.8) {
     const event = record(w, 'repelled', {
       ...common,
       causes: [grievance, town.walls],
-      ...(town.walls !== null && { key: 'walls' }),
+      ...(town.walls !== null ? { key: 'walls' } : oversea && { key: 'oversea' }),
       vars: { ...base, dead: kill(from, 0.1) },
     })
     if (attacker.capital === from.id && w.rng.chance(0.25, 'ruler falls', w.year)) succeed(w, attacker, event)
@@ -1069,7 +1103,7 @@ function raid(w: World): void {
 
   const taking = !attacker.captive && w.rng.chance(0.3, 'captive', w.year)
   const captive = taking ? personName(w, defender.style, 'captive', w.year) : undefined
-  const key = hungry ? 'hungry' : captive ? 'captive' : w.rng.chance(0.15, 'wedding', w.year) ? 'wedding' : undefined
+  const key = hungry ? 'hungry' : captive ? 'captive' : w.rng.chance(0.15, 'wedding', w.year) ? 'wedding' : oversea ? 'oversea' : undefined
   const event = record(w, 'raid', {
     ...common,
     causes: [hungry?.id ?? grievance],
@@ -1101,7 +1135,7 @@ function makePeace(w: World): void {
   const last = since(['raid', 'repelled', 'conquest', 'abandon', 'wonderlost', 'smite', 'quake', 'surge'], 40)
   let cause: number
   if (holder) cause = holder.captive!.event
-  else cause = (since(['plague', 'famine', 'smite', 'quake', 'surge'], 3) ?? (newcomer && since(['ruler'], 6)) ?? last)?.id ?? war.event
+  else cause = (since(['plague', 'famine', 'smite', 'quake', 'surge', 'eruption'], 3) ?? (newcomer && since(['ruler'], 6)) ?? last)?.id ?? war.event
 
   const maker = eventOf(w, cause).type === 'ruler' ? w.tribes[eventOf(w, cause).tribe!]! : (holder ?? w.tribes[0])
   const site = strongest(borders(w).flat(), (t) => w.rng.roll('peace site', w.year, t.id)) ?? capitalOf(w, maker)

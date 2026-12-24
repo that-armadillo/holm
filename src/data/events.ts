@@ -1,4 +1,5 @@
 import { MYTHS } from './myths.ts'
+import { prayerText } from './prayers.ts'
 
 /**
  * Everything the chronicle can say, and how hard each event hits.
@@ -84,6 +85,14 @@ const defs = {
         '{tribe} had thought themselves alone, until {walker} of {town} came over a ridge and saw {foeTown}. Both sides reached for something heavy. A dog was killed. {foe} had been fond of the dog.',
         'A boat from {foeTown} came ashore near {town}, and {walker}, taking the crew for ghosts, threw stones until they left. {foe} had only wanted water. They remembered the welcome.',
       ],
+      friendlyOversea: [
+        '{walker} of {town} rowed after a runaway net, all the way to the next island, and found {foeTown} on it. {foe} had already hung up the net to dry. They gave it back mended, and that was how {tribe} learned that they had neighbours.',
+        '{tribe} had always taken the lights across the water for low stars. Then {walker} of {town} sailed over to look at one, and it was a kitchen in {foeTown}. There was enough for one more.',
+      ],
+      hostileOversea: [
+        '{walker} of {town} sailed to the next island for eggs and came back without the eggs, the oars or one boot. {foe} lived there, in {foeTown}, and had been keeping count of the eggs.',
+        'A boat from {foeTown} drifted into the bay of {town} with nobody in it, so {walker} kept it. Three days later {foe} came to fetch it, in another boat, with sticks. That was how the two peoples met.',
+      ],
     },
   },
   settle: {
@@ -93,6 +102,7 @@ const defs = {
     text: {
       smite: ['{founder} would not sleep another night in {from} after {cause}. A third of the town felt the same. They founded {town}, and kept the roofs low.'],
       quake: ['{founder} said that the ground in {from} could not be trusted after {cause}, and went to find some that could. {town} was founded on rock, and everyone jumped on it first.'],
+      eruption: ['After {cause} it took {founder} a week to find the house again. {founder} left it there, walked away from {from} until the sky was the right colour, and founded {town}.'],
       ebb: [
         '{cause} had left good black mud behind, and nobody owned it yet. {founder} got there first, from {from}, with a spade and forty friends. That was {town}.',
         'People in {from} had watched the new land dry since {cause}. {founder} tested it by jumping, and did not sink. {town} was founded on the spot.',
@@ -102,6 +112,16 @@ const defs = {
         '{after}, {founder} led settlers out of {from} and founded {town}.',
         '{town} was founded by {founder} and some forty others from {from}.',
         'Smoke went up from a new hearth. It was {founder}, from {from}, and the place was called {town}.',
+      ],
+      oversea: [
+        '{founder} had looked at the same island across the water every morning in {from}, and one morning took a boat, two goats and some cousins. They called it {town}. From there one could see {from}, and wave.',
+        'It was a short crossing, but nobody from {from} had ever stayed the night over there. {founder} did, and found it quiet. By autumn there were forty people in {town}, and it was not.',
+        '{founder} was blown off course on the way home to {from}, landed on the wrong island and could not see what was wrong with it. {town} was founded on that beach.',
+        'A pig swam from {from} to the next island and grew fat there. {founder} followed it with forty people, and they founded {town}. The pig was made welcome, and then it was dinner.',
+      ],
+      'oversea:plain': [
+        '{founder} sailed from {from} with some forty others and founded {town} on another shore.',
+        'Boats from {from} landed across the water, and {founder} founded {town}.',
       ],
       'ruins:plain': [
         '{founder} of {from} settled the ruins of {oldtown}, empty since {cause}.',
@@ -148,6 +168,7 @@ const defs = {
       none: ['Mild winters and rain at the right hour: for {years} years {town} could do no wrong. {tribe} began to think this was their own doing.'],
       flood: ['The river had left black silt on every field in {cause}. {town} now grew barley taller than its children, {years} years running.'],
       wildfire: ['Ash is good for barley. Where the woods had stood before {cause}, {town} ploughed, and had {years} fat years. Nobody liked to say so aloud.'],
+      eruption: ['Nothing had grown in the ash of {cause}, and then everything did. {town} had {years} fat years. The mountain was thanked, from some way off.'],
       peace: ['Because of {cause}, nobody trampled the fields. {town} had {years} fat years, and {tribe} got used to them.'],
       any: ['{town} had {years} fat years, and {tribe} got used to them.'],
     },
@@ -198,6 +219,7 @@ const defs = {
       smite: ['The winter stores had burned with everything else. Because of {cause}, {dead} people starved in {places}. Some of them had thanked the sky for missing them.'],
       quake: ['The barns of {places} had folded up like hats in {cause}. What was under them could not be dug out before the frost. {dead} starved.'],
       surge: ['Barley does not grow in salt. After {cause} there was not enough dry field left around {places}, and {dead} starved. There was fish, but there had always been fish, and it had never been enough.'],
+      eruption: ['The ash of {cause} lay knee-deep on the barley. In {places} they swept the fields with brooms. {dead} starved before anything green came through.'],
       river: ['The fields of {places} had been planted beside a river, and since {cause} there was no river. {dead} starved, within sight of the stones it used to run over.'],
       migrate: ['{town} had opened its doors after {cause}, and there was not enough for guests and family both. {dead} died.'],
       boom: ['The good years ended, as they do. {town} had fed itself on {cause} and built houses to match. Now {dead} starved.'],
@@ -228,6 +250,7 @@ const defs = {
         'The stranger had been cheerful and rather pale. After {cause}, {plague} was in {places}, and {dead} died. The blanket was burned, much too late.',
       ],
       quake: ['The wells ran brown after {cause}, and people drank from them because there was nothing else. {plague} took {dead} in {places}.'],
+      eruption: ['Everyone in {places} had been coughing since {cause}, so nobody noticed when it turned into {plague}. {dead} died.'],
       surge: ['The sea had got into the wells in {cause}. People drank what they could find instead, and {plague} took {dead} in {places}.'],
       plain: [
         '{plague} came to {places} and took {dead}. People traced it to {cause}.',
@@ -259,6 +282,7 @@ const defs = {
         '{cause} filled {town} like a bowl. {dead} drowned, some of them still holding the cups they had put out to catch it.',
       ],
       wildfire: ['Nothing had grown back on the slopes since {cause}, and nothing held the rain. The hillside came through {town} at night, black with old ash, and took {dead} people.'],
+      eruption: ['The slopes had been bare since {cause}, and one wet night all of the ash came down at once. It went through {town} like porridge, and took {dead} people.'],
       wonder: [
         'With the slopes above it felled for {work}, nothing held the rain. The river came through {town} at night and took {dead} people and the lower street.',
       ],
@@ -279,6 +303,10 @@ const defs = {
       'welcome:plain': [
         '{foe} let {number} people from {from} settle in {town} after {cause}.',
       ],
+      oversea: ['{number} people left {from} because of {cause}, and crossed to {town} in anything that floated. {town} took them in, and burned the worst of the boats for warmth.'],
+      'oversea:plain': ['{number} people sailed from {from} to {town} because of {cause}.'],
+      welcomeOversea: ['After {cause}, {number} people rowed from {from} to {town}, though it belonged to {foe}, and waited in the boats to see what would happen. {foe} brought blankets. It was remembered to their credit.'],
+      'welcomeOversea:plain': ['{foe} let {number} people from {from} come ashore in {town} after {cause}.'],
       welcome: ['{number} people left {from} because of {cause}, and walked to {town}, though it belonged to {foe}. {foe} let them in. It was remembered to their credit.'],
       any: [
         '{number} people left {from} because of {cause}. {town} took them in and complained about it.',
@@ -359,6 +387,10 @@ const defs = {
       famine: [
         '{town} was hungry after {cause}, and {foeTown} had grain. {ruler} went in person to ask. {foe} said yes, and wrote down how much.',
       ],
+      oversea: [
+        'A boat from {town} went to {foeTown} with one barrel of apples, to see what would happen. It came back with salt, and with {foeFolk} children waving at it. {tribe} and {foe} made a pact. It was {after}.',
+      ],
+      'oversea:plain': ['{tribe} and {foe} made a pact, and boats went between {town} and {foeTown}. It was {after}.'],
       ebb: ['After {cause} everyone came to look, and people from {town} and {foeTown} met while looking. {tribe} and {foe} made a pact that summer. The carts had to go around the crabs.'],
       boom: ['{town} had more than it could eat after {cause}. {tribe} carted the rest to {foeTown} and came home with iron, salt and new swear words.'],
       peace: ['{cause} had lasted long enough to be believed. {town} and {foeTown} opened a road between them and charged each other for using it.'],
@@ -433,6 +465,15 @@ const defs = {
       captive: [
         '{captain} of {from} came over the wall of {town} before dawn, in return for {cause}. {dead} died. They carried off {captive}, {foeRuler}\'s youngest, who had been sent there for the sea air.',
       ],
+      oversea: [
+        '{tribe} crossed the water by night with cloth around the oars, and set fire to {town}. {dead} died. {captain}, who led them, {memory}.',
+        '{captain} of {from} landed under {town} in the fog. {dead} died on the beach. It was for {cause}, and the fishing nets were burned as well, which was felt to be petty.',
+        'The boats of {tribe} came to {town} on the evening tide, like any other boats. {dead} died before anyone had counted them. {captain} said that it was an answer to {cause}.',
+      ],
+      'oversea:plain': [
+        '{captain} sailed from {from} and raided {town} for {cause}. {dead} died.',
+        'Boats came from {from} and burned {town}. {dead} died. It was {after}.',
+      ],
       wedding: ['{town} was holding a wedding when {captain} came from {from} with torches. {dead} died. {tribe} said it was for {cause}. {foe} said there had been children there.'],
       any: [
         '{captain} of {from} burned the barns of {town} and killed {dead}. It was for {cause}, and they shouted it, so that nobody would be confused.',
@@ -456,6 +497,11 @@ const defs = {
         '{captain} led {tribe} against the walls of {town} and left {dead} dead below them.',
         'The walls of {town} held against {tribe}. {dead} died, {captain} among them.',
       ],
+      oversea: [
+        '{captain} sailed against {town} to avenge {cause}, and had not asked anyone about the rocks. {dead} drowned within sight of the beach. {foe} pulled some of them out, and then had to decide what to do with them.',
+        '{town} saw the sails of {tribe} at noon and had all afternoon to get ready. {captain} fell in the shallows, with {dead} more. {cause} was still not avenged.',
+      ],
+      'oversea:plain': ['{captain} landed at {town} for {tribe} and was driven back into the sea, with {dead} dead.'],
       walls: [
         '{captain} of {from} led {tribe} against {town}, and met the wall built after {wallcause}. They had brought no ladders. {dead} of them were buried in the ditch.',
       ],
@@ -513,6 +559,7 @@ const defs = {
       quake: ['It is hard to hold a grudge and a wall at the same time. After {cause}, {ruler} and {foeRuler} met at {town}, in the open, well away from the houses, and made peace. {term}.'],
       surge: ['Both armies had got their feet wet in {cause}, and it is hard to hate anyone in wet socks. {ruler} and {foeRuler} met at {town}, on the driest hill there was, and made peace. {term}.'],
       plague: ['There were too few left to fight. After {cause}, {ruler} and {foeRuler} met at {town}, stood well apart, and made peace. {term}.'],
+      eruption: ['After {cause} nobody could see the other army, and after a while nobody could remember where they had left it. {ruler} and {foeRuler} met at {town}, both of them grey from head to foot, and made peace. {term}.'],
       famine: ['Nobody can march on an empty stomach. Because of {cause}, {tribe} and {foe} made peace at {town}. {term}.'],
       ruler: [
         'The war had been the old ruler\'s. With {cause}, {ruler} was free to stop it, and did, at {town}. {term}.',
@@ -771,6 +818,24 @@ const defs = {
       'far:plain': ['The ground shook in the hills, far from {town}.'],
     },
   },
+  eruption: {
+    ref: 'the waking of the mountain[ above {town}]',
+    weight: 3,
+    effects: { unrest: 1.5, weariness: 1.5 },
+    chapter: 'The Waking of the Mountain',
+    text: {
+      ash: [
+        'The mountain had smoked for so long that people in {town} used it to tell the wind. One morning it cleared its throat. It was dark for four days in {places}, and {dead} died under the ash.',
+        'First the goats came down from the mountain, then the birds, and then the mountain. {dead} died in {places}. The rest walked about with bowls on their heads, and did not look silly to anyone.',
+        'Stones fell on {places}, light as bread and very hot. {dead} died. A cook in {town} kept one of the stones, and swore that it was still warm a year later.',
+      ],
+      'ash:plain': ['The mountain woke again. Ash fell on {places}, and {dead} died.'],
+      far: [
+        'The mountain burned for nine nights, and nobody lived near enough to be hurt by it. In {town} they carried out the benches and watched. It was agreed that it had been better than last year\'s wedding.',
+      ],
+      'far:plain': ['The mountain burned for some nights, a long way from {town}.'],
+    },
+  },
   river: {
     ref: 'the moving of the river[ at {town}]',
     weight: 2,
@@ -874,6 +939,22 @@ const defs = {
     ref: '{story}',
     weight: 2,
     text: mythText(),
+  },
+  prayer: {
+    ref: 'the prayer {ask}[ at {town}]',
+    weight: 1,
+    text: prayerText('asked'),
+  },
+  answer: {
+    ref: 'the answer[ to {town}]',
+    weight: 2,
+    effects: { pride: 0.5 },
+    text: prayerText('answered'),
+  },
+  unheard: {
+    ref: 'the silence[ over {town}]',
+    weight: 2,
+    text: prayerText('unheard'),
   },
   temple: {
     ref: 'the raising of the temple[ at {town}]',

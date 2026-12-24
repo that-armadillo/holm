@@ -1,4 +1,5 @@
 import * as faith from './faith.ts'
+import { pray } from './prayers.ts'
 import * as rules from './rules.ts'
 import type { Power } from '../data/powers.ts'
 import { createWorld, livingTowns, type Intervention, type World } from './world.ts'
@@ -13,7 +14,7 @@ export const YEARS = 500
  * event, a changed number, a new name. New wording does not count. A test
  * fails if this is forgotten.
  */
-export const RULES = 2
+export const RULES = 3
 
 /** Order matters: the god first, then nature, then what people make of it. */
 const EACH_YEAR = [
@@ -23,6 +24,7 @@ const EACH_YEAR = [
   rules.boom,
   rules.plague,
   rules.flood,
+  rules.erupt,
   rules.leave,
   rules.rulers,
   rules.secede,
@@ -31,6 +33,7 @@ const EACH_YEAR = [
   rules.meet,
   rules.neighbours,
   rules.war,
+  pray,
   rules.seers,
   faith.drift,
   faith.worship,
