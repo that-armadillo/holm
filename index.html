@@ -59,6 +59,7 @@
               <label><input type="radio" name="speed" value="4" checked /><span>Steady</span></label>
               <label><input type="radio" name="speed" value="16" /><span>Fast</span></label>
             </fieldset>
+            <button id="read-book" type="button" hidden>Read the book</button>
             <ul id="tribes"></ul>
           </div>
         </div>
@@ -99,7 +100,7 @@
         </div>
         <div id="story" hidden>
           <div class="head">
-            <button id="close" type="button">Close</button>
+            <button id="close" class="close" type="button">Close</button>
             <h2 tabindex="-1"></h2>
             <p class="about"></p>
           </div>
@@ -111,5 +112,12 @@
         </div>
       </section>
     </main>
+    <dialog id="book" aria-labelledby="book-title" closedby="any">
+      <div class="head">
+        <button class="close" type="button">Close</button>
+        <h2 id="book-title" tabindex="-1" autofocus></h2>
+      </div>
+      <div id="pages"></div>
+    </dialog>
   </body>
 </html>

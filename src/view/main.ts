@@ -7,13 +7,14 @@ import { RULES, YEARS } from '../sim/simulate.ts'
 import { EVENTS } from '../data/events.ts'
 import { nameOf, NUMBERS, type Intervention, type Prayer } from '../sim/world.ts'
 import { readActs, readCode, writeActs, writeCode } from './acts.ts'
+import { bookOf } from './book.ts'
 import { ART_H, ART_W, inside } from './bottle.ts'
 import { clamp, MAX_ZOOM, project, unproject, WHOLE, zoomAt, type Camera } from './camera.ts'
-import { Painter, CLOSE_FROM } from './draw.ts'
+import { Painter, CLOSE_FROM, SKETCH_H, SKETCH_W } from './draw.ts'
 import { familyOf, GENERATION, homeOf, householdsOf, listed, livingIn, type Family, type FamilyLine } from './family.ts'
-import { askedIn, createHistory, peoplesOf, type Line, type Place, type Snapshot } from './history.ts'
+import { askedIn, createHistory, peoplesOf, type Line, type MythView, type Place, type Snapshot } from './history.ts'
 import { leadsTo, loadShelf, shelve, storeShelf } from './shelf.ts'
-import { ROOFS } from './sprites.ts'
+import { FINE, ROOFS } from './sprites.ts'
 import { centre, tileOf } from './terrain.ts'
 
 const LATELY = 7
@@ -278,6 +279,21 @@ find('#see-myths').addEventListener('click', () => read('myths'))
 find('#see-family').addEventListener('click', () => read('family'))
 find('#see-worlds').addEventListener('click', () => read('worlds'))
 
+/** The newest version of a story, beside what really happened. */
+function mythCard({ tribe, figure, truth, told }: MythView): HTMLElement {
+  const card = make('article', 'myth')
+  const now = told.at(-1)!
+  const title = told.length > 1 ? figure : String(now.event.vars.story)
+  const who = make('p', 'about')
+  who.append('Told by ', ...coloured(history.world.tribes[tribe]!.name), ` in ${now.event.year}`)
+  const words = make('p')
+  words.append(...coloured(now.text))
+  const really = make('p', 'truth')
+  really.append(make('b', '', `What happened in ${truth.event.year}`), ...coloured(truth.text))
+  card.append(make('h3', '', capital(title)), who, words, really)
+  return card
+}
+
 function showMyths(): void {
   const known = history.myths.flatMap((myth) => {
     const told = myth.told.filter(({ event }) => event.year <= year)
@@ -300,17 +316,9 @@ function showMyths(): void {
   // The one that changed last comes first.
   known.sort((a, b) => b.told.at(-1)!.event.year - a.told.at(-1)!.event.year)
   find('#myths').replaceChildren(
-    ...known.map(({ tribe, figure, truth, told }) => {
-      const card = make('article')
-      const now = told.at(-1)!
-      const title = told.length > 1 ? figure : String(now.event.vars.story)
-      const who = make('p', 'about')
-      who.append('Told by ', ...coloured(history.world.tribes[tribe]!.name), ` in ${now.event.year}`)
-      const words = make('p')
-      words.append(...coloured(now.text))
-      const really = make('p', 'truth')
-      really.append(make('b', '', `What happened in ${truth.event.year}`), ...coloured(truth.text))
-      card.append(make('h3', '', capital(title)), who, words, really)
+    ...known.map((myth) => {
+      const { tribe, figure, told } = myth
+      const card = mythCard(myth)
       if (told.length > 1) {
         const older = make('details') as HTMLDetailsElement
         older.dataset.myth = `${tribe} ${figure}`
@@ -414,6 +422,78 @@ function showHouseholds(place: Place, now: Snapshot): void {
       return button
     }),
   )
+}
+
+/* The book that closes a world */
+
+const book = find<HTMLDialogElement>('#book')
+const readBook = find('#read-book')
+
+function openBook(): void {
+  const { opening, peoples, myths, thread, family: kinsfolk } = bookOf(history, family)
+  const paragraph = (text: string, className = '') => {
+    const p = make('p', className)
+    p.append(...coloured(text))
+    return p
+  }
+  const section = (title: string, ...parts: Node[]) => {
+    const all = make('section')
+    all.append(make('h3', '', title), ...parts)
+    return all
+  }
+  const pages = [paragraph(opening), section('Who is left', ...peoples.map((text) => paragraph(text)))]
+  if (myths.length > 0) {
+    const cards = myths.map((myth, i) => {
+      const card = mythCard(myth)
+      const truth = card.querySelector('.truth')!
+      // Two tribes, two stories, and then what really happened, once.
+      if (myths[i + 1]?.truth.event === myth.truth.event) {
+        truth.remove()
+        return card
+      }
+      const { year, vars } = myth.truth.event
+      const picture = make('canvas') as HTMLCanvasElement
+      // Twice as fine as it is drawn, so that its pixels look even when the browser shrinks it.
+      picture.width = SKETCH_W * FINE * 2
+      picture.height = SKETCH_H * FINE * 2
+      picture.role = 'img'
+      picture.ariaLabel = `${vars.town} in ${year}`
+      painter.sketch(picture, snapshotOf(year), myth.at)
+      truth.before(picture)
+      return card
+    })
+    pages.push(section('What they say you did', ...cards))
+    // The painter was busy with other years.
+    paint()
+  }
+  if (thread) {
+    const list = make('ol')
+    list.append(...thread.links.map(({ year, text }) => (year === null ? make('li', 'skipped', text) : entry({ year, event: null, text }))))
+    pages.push(section('The longest thread', paragraph(thread.about, 'about'), list))
+  }
+  if (kinsfolk) pages.push(section(kinsfolk.title, paragraph(kinsfolk.text)))
+
+  find('#book-title').textContent = `The book of ${seed}`
+  find('#pages').replaceChildren(...pages)
+  book.showModal()
+  book.scrollTop = 0
+}
+
+readBook.addEventListener('click', openBook)
+find('#book .close').addEventListener('click', () => book.close())
+
+// Safari does not know `closedby` yet.
+if (!('closedBy' in HTMLDialogElement.prototype)) {
+  const outside = (e: PointerEvent) => {
+    const { left, right, top, bottom } = book.getBoundingClientRect()
+    return e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom
+  }
+  let pressed = false
+  book.addEventListener('pointerdown', (e) => (pressed = outside(e)))
+  // Selecting text can end outside the book. That is no reason to close it.
+  book.addEventListener('pointerup', (e) => {
+    if (pressed && outside(e)) book.close()
+  })
 }
 
 /* Sharing and saving */
@@ -670,6 +750,9 @@ function render(): void {
   find('#age').textContent = history.chapters.findLast((c) => c.from <= year)!.title
   find('#trouble').textContent = [now.war && 'War', now.drought && 'Drought'].filter(Boolean).join(' and ')
   playButton.textContent = playing ? 'Pause' : year === YEARS ? 'Replay' : 'Play'
+  // Nothing is left to speed up, so the book takes that place.
+  find('#speeds').hidden = year === YEARS
+  readBook.hidden = year !== YEARS
 
   const belief = Math.floor(now.belief)
   find<HTMLMeterElement>('meter').value = belief
@@ -825,6 +908,7 @@ function advance(passed: number): void {
   if (year === before) return
   if (year === YEARS) playing = false
   render()
+  if (year === YEARS) openBook()
 }
 
 let last = 0
@@ -995,6 +1079,7 @@ bottle.addEventListener('click', (e) => {
   else act(tile)
 })
 addEventListener('keydown', (e) => {
+  if (book.open) return
   if (e.key === 'Escape') {
     if (aiming) aim(null)
     else closeStory()

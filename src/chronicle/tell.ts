@@ -177,11 +177,16 @@ export function consequences(w: World, ...roots: number[]): Set<number> {
   return found
 }
 
-/** The longest chain of first causes that ends in a big event. */
-export function longestThread(w: World): HistoryEvent[] {
+/** The longest chain of first causes that ends in a big event. With `from`, only a chain that one of these began, if there is one. */
+export function longestThread(w: World, from?: Set<number>): HistoryEvent[] {
+  /** 0 for what is not in such a chain. */
   const depth: number[] = []
-  for (const e of w.events) depth[e.id] = e.causes.length > 0 ? depth[e.causes[0]!]! + 1 : 1
-  const ends = w.events.filter((e) => EVENTS[e.type].weight >= 2)
+  for (const e of w.events) {
+    if (e.causes.length === 0) depth[e.id] = !from || from.has(e.id) ? 1 : 0
+    else depth[e.id] = depth[e.causes[0]!]! && depth[e.causes[0]!]! + 1
+  }
+  const ends = w.events.filter((e) => EVENTS[e.type].weight >= 2 && depth[e.id]! > 0)
+  if (ends.length === 0) return []
   const last = ends.reduce((a, b) => (depth[b.id]! >= depth[a.id]! ? b : a))
   const thread = [last]
   while (thread[0]!.causes.length > 0) thread.unshift(eventOf(w, thread[0]!.causes[0]!))
