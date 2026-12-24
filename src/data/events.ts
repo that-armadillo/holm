@@ -10,7 +10,7 @@
  * tribe, {tribeFolk} and {foeFolk} the same without "the", {ruler} the
  * tribe's ruler, {cause} the first cause with its year, plus anything the rule
  * passes in `vars`. {what} is the cause without its year, for sentences that
- * already say how long ago it was. {after} is "nine years after the famine",
+ * already say how long ago it was. {title} is "a jarl" or "a consul". {after} is "nine years after the famine",
  * {since} is just the nine, and {memory} is how someone would still feel about it.
  *
  * A vivid line is told once per world. After that "plain" is used, or
@@ -90,6 +90,7 @@ const defs = {
         '{founder} led the hungry out of {from} and stopped where the soil was dark. They called it {town}. Nobody who had lived through {cause} wanted to be far from a field again.',
         'After {cause}, {from} could not feed everyone and said so. Those who drew the short straws founded {town}.',
       ],
+      rain: ['With the barns still full from {cause}, {from} could spare the seed, the oxen and, frankly, {founder}. {town} was founded that spring.'],
       boom: [
         'Fat years make crowded houses. Because of {cause}, {from} had more children than beds, and {founder} took the younger ones to found {town}.',
         '{from} had grown rich and loud since {cause}. {founder} wanted quiet, walked until there was some, and founded {town}.',
@@ -126,6 +127,7 @@ const defs = {
       ],
       none: ['Mild winters and rain at the right hour: for {years} years {town} could do no wrong. {tribe} began to think this was their own doing.'],
       flood: ['The river had left black silt on every field in {cause}. {town} now grew barley taller than its children, {years} years running.'],
+      wildfire: ['Ash is good for barley. Where the woods had stood before {cause}, {town} ploughed, and had {years} fat years. Nobody liked to say so aloud.'],
       peace: ['Because of {cause}, nobody trampled the fields. {town} had {years} fat years, and {tribe} got used to them.'],
       any: ['{town} had {years} fat years, and {tribe} got used to them.'],
     },
@@ -223,6 +225,11 @@ const defs = {
         'The river flooded {town} and drowned {dead}.',
         '{town} was flooded. {dead} died.',
       ],
+      rain: [
+        'The ground at {town} could not drink any more. The water came up through the floors first, then through the doors. {dead} drowned in {cause}.',
+        '{cause} filled {town} like a bowl. {dead} drowned, some of them still holding the cups they had put out to catch it.',
+      ],
+      wildfire: ['Nothing had grown back on the slopes since {cause}, and nothing held the rain. The hillside came through {town} at night, black with old ash, and took {dead} people.'],
       wonder: [
         'With the slopes above it felled for {work}, nothing held the rain. The river came through {town} at night and took {dead} people and the lower street.',
       ],
@@ -526,28 +533,28 @@ const defs = {
     weight: 1,
     text: {
       plain: [
-        '{old} died. {ruler}, {relation}, now led {tribe}, a ruler {trait}.',
+        '{old} died. {ruler}, {relation}, now led {tribe}, {title} {trait}.',
         '{tribe} buried {old} after {reign} years and followed {ruler}, {relation}, {trait}.',
       ],
       'young:plain': [
-        '{old} died young, of a fever. {ruler}, {relation}, now led {tribe}, a ruler {trait}.',
+        '{old} died young, of a fever. {ruler}, {relation}, now led {tribe}, {title} {trait}.',
       ],
       none: [
-        '{old} died of old age, having led {tribe} for {reign} years. {ruler}, {relation}, came next, a ruler {trait}.',
+        '{old} died of old age, having led {tribe} for {reign} years. {ruler}, {relation}, came next, {title} {trait}.',
         'After {reign} years {old} died in bed, which surprised everyone. {tribe} passed to {ruler}, {relation}, {trait}.',
-        '{old} died after ruling for {reign} years, in the middle of a sentence. {ruler}, {relation}, a ruler {trait}, finished it differently.',
+        '{old} died after ruling for {reign} years, in the middle of a sentence. {ruler}, {relation}, {title} {trait}, finished it differently.',
         '{old} asked to be carried to the shore, looked at it for an afternoon, and died. {tribe} were led by {ruler} after that: {relation}, {trait}.',
-        '{old} grew old, then forgetful, then died. {ruler}, {relation}, led {tribe} now, a ruler {trait}.',
+        '{old} grew old, then forgetful, then died. {ruler}, {relation}, led {tribe} now, {title} {trait}.',
       ],
       young: [
-        '{old} was thrown by a horse that had never thrown anyone. {ruler}, {relation}, led {tribe} next, a ruler {trait}. The horse was kept.',
+        '{old} was thrown by a horse that had never thrown anyone. {ruler}, {relation}, led {tribe} next, {title} {trait}. The horse was kept.',
         'A scratch from a fishhook killed {old} after {reign} years. {tribe} passed to {ruler}, {relation}, {trait}.',
-        '{old} went out on thin ice after a dog. The dog came back. {ruler}, {relation}, led {tribe} now, a ruler {trait}.',
+        '{old} went out on thin ice after a dog. The dog came back. {ruler}, {relation}, led {tribe} now, {title} {trait}.',
       ],
-      plague: ['{cause} did not stop at the door of the hall. {old} died of it. {ruler}, {relation}, took over {tribe}, a ruler {trait}.'],
-      repelled: ['{old} had marched with the rest, and did not come back from {cause}. {ruler}, {relation}, now led {tribe}, a ruler {trait}.'],
-      smite: ['{old} had been standing in the open when it happened. After {cause} there was very little to bury. {ruler}, {relation}, took over, a ruler {trait}. {ruler} stayed indoors when it rained.'],
-      flood: ['{old} drowned in {cause}, going back for the tithe book. {ruler}, {relation}, now led {tribe}, a ruler {trait}.'],
+      plague: ['{cause} did not stop at the door of the hall. {old} died of it. {ruler}, {relation}, took over {tribe}, {title} {trait}.'],
+      repelled: ['{old} had marched with the rest, and did not come back from {cause}. {ruler}, {relation}, now led {tribe}, {title} {trait}.'],
+      smite: ['{old} had been standing in the open when it happened. After {cause} there was very little to bury. {ruler}, {relation}, took over, {title} {trait}. {ruler} stayed indoors when it rained.'],
+      flood: ['{old} drowned in {cause}, going back for the tithe book. {ruler}, {relation}, now led {tribe}, {title} {trait}.'],
     },
   },
   depose: {
@@ -595,6 +602,7 @@ const defs = {
       plain: [
         '{tribe} finished {work} at {town} after {length} years.',
       ],
+      rain: ['{tribe} had not forgotten {cause}, and wanted whoever sent it to know. {work} was finished at {town} after {length} years. It has a basin on top, to catch the next one.'],
       conquest: ['{tribe} finished {work} at {town}, {length} years in the making. It was paid for with the spoils of {cause}, and the carvings leave out nothing.'],
       revolt: ['{tribe} finished {work} at {town}, {length} years in the making, to give thanks for {cause}. The names of the rebels run all the way round it.'],
       raid: ['{work} was finished at {town} after {length} years. {builder} had begun it to celebrate {cause}. {foeName} are shown on it, very small.'],
@@ -659,6 +667,40 @@ const defs = {
       none: [
         'Out of a clear evening, lightning struck {town}. It hit {struck}, and burned until morning. {dead} died. There was no storm before it and none after.',
       ],
+    },
+  },
+  wildfire: {
+    ref: 'the burning of the woods[ near {town}]',
+    weight: 3,
+    text: {
+      near: [
+        'Lightning struck the woods near {town}, and struck them again, as if to be sure. They burned for {days} days. {tribe} stood on their roofs with wet blankets and watched the wind.',
+        'The forest above {town} caught fire under a clear sky. It burned for {days} days. Deer walked down the middle of the street and nobody touched them.',
+      ],
+      'near:plain': ['Lightning burned the woods near {town} for {days} days.'],
+      far: ['Far from any road, lightning set the forest alight. For {days} days there was a red line on the horizon at {town}, and people argued about what it was.'],
+      'far:plain': ['Lightning burned a forest a long way from {town}.'],
+    },
+  },
+  rain: {
+    ref: 'the great rain[ at {town}]',
+    weight: 3,
+    effects: { pride: 1 },
+    text: {
+      saved: [
+        'In the middle of {what}, one cloud came in from the sea against the wind and stopped over {places}. It rained for nine days there and nowhere else. The barley stood up again. People went out in it with their mouths open.',
+        'Everyone had prayed to something since {what} began. So when rain fell on {places}, and only there, there was some argument about who should be thanked.',
+      ],
+      'saved:plain': ['Rain fell on {places} and nowhere else, in spite of {what}. The harvest was saved.'],
+      gift: [
+        'A soft rain fell on {places} every night for a month, and every morning was fine. Nothing had ever grown like it. Old farmers distrusted it and said so with their mouths full.',
+        'It rained on {places} at exactly the right time, three years running. {tribe} began to leave a cup out for whoever was doing it.',
+      ],
+      'gift:plain': ['Good rain fell on {places}, and the barns were full for years.'],
+      again: [
+        'The people of {town} had given thanks for the rain. Now it came back, to the same fields, and did not stop. They gave thanks more quietly, and then not at all.',
+      ],
+      'again:plain': ['The rain came back to {town} before the ground had dried.'],
     },
   },
 } satisfies Record<string, EventDef>

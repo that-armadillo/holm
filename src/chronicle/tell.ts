@@ -4,6 +4,8 @@ import { eventOf, fill, nameOf, NUMBERS, type HistoryEvent, type World } from '.
 export interface Entry {
   event: HistoryEvent
   text: string
+  /** The wording that was chosen, so that the event can be told again elsewhere. */
+  template: string
 }
 
 export interface Chapter {
@@ -28,27 +30,36 @@ export function lookBack(event: HistoryEvent, now: number, ...seenFrom: (string 
   return gap === 1 ? `${name} the year before` : `${name} in ${event.year === 1 ? 'the first year' : event.year}`
 }
 
-/** What the reader has been told so far, so the telling can avoid repeating itself. */
-class Memory {
-  private readonly templates = new Map<string, number>()
-  private readonly causes = new Map<number, number>()
+/** Which wordings have been used, so the telling can avoid repeating itself. */
+class Wordings {
+  private readonly used = new Map<string, number>()
   private told = 0
 
   /** A fresh template if there is one, else the plain one that has gone unused the longest. */
   choose(vivid: string[], plain: string[] | undefined, start: number): string {
     this.told++
-    const options = plain && vivid.every((t) => this.templates.has(t)) ? plain : vivid
+    const options = plain && vivid.every((t) => this.used.has(t)) ? plain : vivid
     const rotated = options.map((_, i) => options[(start + i) % options.length]!)
-    const stalest = rotated.reduce((a, b) => ((this.templates.get(b) ?? 0) < (this.templates.get(a) ?? 0) ? b : a))
-    this.templates.set(stalest, this.told)
+    const stalest = rotated.reduce((a, b) => ((this.used.get(b) ?? 0) < (this.used.get(a) ?? 0) ? b : a))
+    this.used.set(stalest, this.told)
     return stalest
+  }
+}
+
+/** What one reader has just read. Every list of events that is read on its own needs its own. */
+export class Reader {
+  private readonly causes = new Map<number, number>()
+  private lines = 0
+
+  next(): void {
+    this.lines++
   }
 
   /** True if this cause was named a moment ago, so its year can be left out. */
   justNamed(cause: number): boolean {
     const before = this.causes.get(cause)
-    this.causes.set(cause, this.told)
-    return before !== undefined && this.told - before <= 3
+    this.causes.set(cause, this.lines)
+    return before !== undefined && this.lines - before <= 3
   }
 }
 
@@ -62,29 +73,41 @@ function grievance(gap: number, name: string): string {
   return `had never met anyone who remembered ${name}, and was all the angrier for it`
 }
 
-export function tellEvent(w: World, event: HistoryEvent, memory = new Memory()): string {
-  const [first, second] = event.causes.map((id) => eventOf(w, id))
+function chooseWords(w: World, event: HistoryEvent, wordings: Wordings): string {
+  const first = event.causes.length > 0 ? eventOf(w, event.causes[0]!) : undefined
   const text: Record<string, string[]> = EVENTS[event.type].text
   const options = (event.key && text[event.key]) || (first ? (text[first.type] ?? text.any) : text.none)
   if (!options) throw new Error(`No words for a ${event.type} caused by ${first?.type ?? 'nothing'}`)
 
   const kind = event.key && text[event.key] ? event.key : first ? '' : 'none'
   const plain = text[`${kind}:plain`] ?? (event.key === kind ? undefined : text.plain)
-  const template = memory.choose(options, plain, w.rng.int(0, options.length - 1, 'words', event.year, event.type))
+  return wordings.choose(options, plain, w.rng.int(0, options.length - 1, 'words', event.year, event.type))
+}
+
+/** Fills in a wording for someone who has read what `reader` has. */
+export function say(w: World, event: HistoryEvent, template: string, reader: Reader): string {
+  reader.next()
+  const [first, second] = event.causes.map((id) => eventOf(w, id))
+  const uses = (slot: string) => template.includes(`{${slot}}`)
+  // Only for what the wording really says, or the reader would count as told.
   const mention = (cause: HistoryEvent) =>
-    memory.justNamed(cause.id) ? nameOf(cause, event.vars.town, event.vars.from) : lookBack(cause, event.year, event.vars.town, event.vars.from)
+    reader.justNamed(cause.id) ? nameOf(cause, event.vars.town, event.vars.from) : lookBack(cause, event.year, event.vars.town, event.vars.from)
   const gap = first ? event.year - first.year : 0
   const name = first && nameOf(first, event.vars.town, event.vars.from)
   const wallCause = second?.type === 'walls' ? eventOf(w, second.causes[0]!) : undefined
   return sentences(
     fill(template, {
       ...event.vars,
-      ...(first && { cause: mention(first), what: name!, since: gap, after: after(gap, name!), memory: grievance(gap, name!) }),
-      ...(second && { sin: mention(second) }),
-      ...(wallCause && { wallcause: mention(wallCause) }),
+      ...(first && uses('cause') && { cause: mention(first) }),
+      ...(first && { what: name!, since: gap, after: after(gap, name!), memory: grievance(gap, name!) }),
+      ...(second && uses('sin') && { sin: mention(second) }),
+      ...(wallCause && uses('wallcause') && { wallcause: mention(wallCause) }),
     }),
   ).replace(/\bone (year|people)s?\b/gi, (match, noun: string) => `${match.slice(0, 3)} ${noun === 'people' ? 'person' : 'year'}`)
 }
+
+/** One event on its own, for someone who has read nothing else. */
+export const tellEvent = (w: World, event: HistoryEvent): string => say(w, event, chooseWords(w, event, new Wordings()), new Reader())
 
 /** Events a ruler decides. Their reader needs to have met the ruler. */
 const DECISIONS: ReadonlySet<EventType> = new Set<EventType>(['feud', 'peace', 'depose', 'debt'])
@@ -101,7 +124,7 @@ export function worthTelling(w: World): HistoryEvent[] {
     for (const cause of event.causes) kept.add(cause)
     if (DECISIONS.has(event.type)) {
       const ruler = event.vars.old ?? event.vars.ruler
-      const crowned = w.events.find((e) => e.type === 'ruler' && e.vars.ruler === ruler)
+      const crowned = w.events.findLast((e) => e.type === 'ruler' && e.vars.ruler === ruler && e.id <= event.id)
       if (crowned) kept.add(crowned.id)
     }
   }
@@ -113,7 +136,8 @@ const LONGEST_CHAPTER = 110
 
 /** Each chapter opens on the next great event, or failing that on the deadliest small one. */
 export function tell(w: World): Chapter[] {
-  const memory = new Memory()
+  const wordings = new Wordings()
+  const reader = new Reader()
   const events = worthTelling(w)
   const titles = new Set(['The Landing'])
   const chapters: Chapter[] = [{ title: 'The Landing', from: 1, to: w.year, entries: [] }]
@@ -140,14 +164,15 @@ export function tell(w: World): Chapter[] {
       chapters.push({ title, from: event.year, to: w.year, entries: [] })
       opening = nextOpening(event.year)
     }
-    chapters.at(-1)!.entries.push({ event, text: tellEvent(w, event, memory) })
+    const template = chooseWords(w, event, wordings)
+    chapters.at(-1)!.entries.push({ event, template, text: say(w, event, template, reader) })
   }
   return chapters
 }
 
-/** Everything that followed from an event, by the causes people gave. */
-export function consequences(w: World, root: number): Set<number> {
-  const found = new Set([root])
+/** These events and everything that followed from them, by the causes people gave. */
+export function consequences(w: World, ...roots: number[]): Set<number> {
+  const found = new Set(roots)
   for (const event of w.events) if (event.causes.some((c) => found.has(c))) found.add(event.id)
   return found
 }

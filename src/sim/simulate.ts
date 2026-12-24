@@ -1,10 +1,12 @@
 import * as rules from './rules.ts'
-import { createWorld, type Intervention, type World } from './world.ts'
+import type { Power } from '../data/powers.ts'
+import { createWorld, livingTowns, type Intervention, type World } from './world.ts'
 
 export const YEARS = 500
 
 /** Order matters: the god first, then nature, then what people make of it. */
 const EACH_YEAR = [
+  rules.believe,
   rules.weather,
   rules.harvest,
   rules.boom,
@@ -33,10 +35,20 @@ export function simulate(
   rules.land(w)
   eachYear?.(w)
   for (w.year = 2; w.year <= years; w.year++) {
-    for (const act of interventions) if (act.year === w.year) rules.smite(w, act.town)
+    for (const act of interventions) if (act.year === w.year) rules.intervene(w, act)
     for (const rule of EACH_YEAR) rule(w)
     eachYear?.(w)
   }
   w.year = years
   return w
+}
+
+/** An act aimed at a town by name, as things stand just before that year. */
+export function aimAt(seed: string, before: Intervention[], power: Power, year: number, name: string): Intervention {
+  const towns = livingTowns(simulate(seed, before, year - 1))
+  const town = towns.find((t) => t.name.toLowerCase() === name.toLowerCase())
+  if (!town) {
+    throw new Error(`There is no town called "${name}" in year ${year}. The towns then: ${towns.map((t) => t.name).join(', ')}.`)
+  }
+  return { year, power, x: town.x, y: town.y }
 }

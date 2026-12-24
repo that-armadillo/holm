@@ -38,10 +38,31 @@ The full plan is in `PLAN.md`. Do one step per session.
 - Tiles now also have `forest` and `flowsTo` (next river tile). The rules do not use them yet. Step 3 can, for burning forests and moving rivers.
 - Towns are real buttons laid over the canvas, so keyboard and touch work.
 
-## Open
-- Jonas read world "one" and asked for the weak spots to be fixed. Still open: whether step 1 passes.
-- Jonas has not tried step 2 yet.
-- A story line can say "the famine" without its year when the chronicle had just named it, though the town's own story had not.
+## Shipped: names and step 3a, lightning and rain (2026-12-24)
+Jonas has tried steps 1 and 2 and likes both. He asked for names that are easier to follow, and for step 3 to be split up.
+
+**Names** (`src/data/names.ts`)
+- Six peoples: Norse, Greek, Roman, Celtic, Egyptian, Persian. Whole hand-picked names, each with its own word for ruler (jarl, archon, consul...).
+- `freshName` avoids first letters that were used lately, and repeats a name only when all have been used.
+- A raid captain who comes home leads the next raids too, so there are fewer strangers.
+- On the page, every name has the colour of its people. This relies on no name being in two styles, which a test checks.
+
+**Powers** (`src/data/powers.ts` for the numbers, `intervene` in `rules.ts`)
+- An act is a year, a power and a tile. It happens at the start of its year, so on the page an act goes into the year after the one shown.
+- Lightning hits the nearest town, else the nearest forest. Burned woods grow back over 40 years. Until then floods are likelier, and the ash can bring fat years.
+- Rain ends a drought for the towns in reach, or gives good years. Again within four years it floods them.
+- Belief starts at 50 and grows by 1 a year. Acts cost it, and earn some back depending on how many people saw. Rain in a drought earns double.
+- An act that cannot be paid for, or has nothing to hit, does nothing. `world.outcomes` says which. Later acts are kept when an earlier year is changed, and the page says if one no longer happens.
+- Acts are in the address (`&acts=rain.38.12.8`), so a reload keeps them. There is no rules version in it yet, that is step 3d.
+- A gold dot marks what people trace back to the god. Undo takes back the latest act.
+- `npm run chronicle -- <seed> --smite <year> <town> --rain <year> <town>`, both as often as wanted.
+
+**Fixed**
+- A town's story now gives the year of a cause the first time it comes up there (`Reader` in `tell.ts`).
+- The page no longer scrolls sideways on a phone when zoomed in.
 
 ## Next
-Step 3: god powers. Only after Jonas has tried step 2.
+Stop after each, so that Jonas can try it.
+- **3b, myths:** each act becomes a story that drifts over the centuries. Each tribe tracks whether the god was kind or wrathful, and it changes their temples, behaviour and myths. The hook of the game.
+- **3c:** quake, raise and lower land, the stranger.
+- **3d:** share codes with a rules version, and the shelf of saved worlds.

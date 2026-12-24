@@ -29,13 +29,22 @@
             <button id="out" type="button" aria-label="Zoom out">−</button>
           </div>
         </div>
+        <div id="god">
+          <p id="belief"><span>Belief</span> <meter min="0" max="100" aria-label="Belief"></meter> <b></b></p>
+          <div id="powers" role="group" aria-label="Powers"></div>
+          <button id="undo" type="button">Undo</button>
+          <div id="telling">
+            <p id="word" role="status"></p>
+            <button id="more" type="button" aria-controls="word" aria-expanded="false" hidden>More</button>
+          </div>
+        </div>
         <div id="time">
           <p id="now"><strong id="year"></strong> <span id="age"></span> <span id="trouble"></span></p>
           <div id="timeline">
             <div id="marks" aria-hidden="true"></div>
             <input id="scrub" type="range" min="1" value="1" aria-label="Year" />
           </div>
-          <p id="key"><span class="war">War</span> <span class="chapter">New chapter</span></p>
+          <p id="key"><span class="war">War</span> <span class="chapter">New chapter</span> <span class="act">Your doing</span></p>
           <div id="controls">
             <button id="play" type="button">Play</button>
             <fieldset id="speeds">

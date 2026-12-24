@@ -1,65 +1,92 @@
-/** Each world gives its two tribes two different styles. Starts and ends combine freely. */
+/**
+ * How one people names things. Each world gives its two tribes two different styles.
+ *
+ * Names are whole and hand-picked: short, easy to say, and with endings that
+ * show at a glance whose they are. No name may appear in two styles.
+ */
 export interface NameStyle {
+  id: string
+  /** What this people call whoever leads them, with "a" or "an". */
+  title: string
   tribes: string[]
-  people: { starts: string[]; ends: string[] }
-  towns: { starts: string[]; ends: string[] }
+  people: string[]
+  towns: string[]
 }
+
+const list = (names: string) => names.trim().split(/\s+/)
 
 export const NAME_STYLES: NameStyle[] = [
   {
+    id: 'norse',
+    title: 'a jarl',
     tribes: ['the Skarrow', 'the Hallin', 'the Vangar', 'the Ostmar'],
-    people: {
-      starts: ['As', 'Bryn', 'Dag', 'Ey', 'Gud', 'Hal', 'Ing', 'Ket', 'Rag', 'Sig', 'Thor', 'Ulf', 'Yr', 'Sten'],
-      ends: ['a', 'hild', 'mar', 'run', 'vard', 'dis', 'rik', 'ny'],
-    },
-    towns: {
-      starts: ['Skar', 'Holl', 'Varn', 'Grim', 'Ost', 'Kald', 'Hest', 'Rav', 'Tind', 'Myr', 'Stein', 'Lang'],
-      ends: ['vik', 'ness', 'dal', 'by', 'fell', 'stad'],
-    },
+    people: list(`
+      Astrid Bjorn Dagny Erik Freya Gunnar Hilda Ivar Jorunn Knut Leif Magnus Njal Olaf Ragna Sigrid
+      Torsten Ulf Yrsa Arne Bodil Einar Frode Greta Halvar Inga Ketil Liv Orm Runa Sven Thora
+      Vidar Ylva Asger Brynja Egil Gudrun Harald Solveig Troels Vigdis Rolf Hakon Signe Skadi Tyra Birger`),
+    towns: list(`
+      Ravnvik Stonness Grimby Holdal Kaldvik Ostby Tindfell Varnby Myrdal Langness Elkstad Birkdal
+      Frostvik Hestby Ulvness Skarfell Jorvik Nordal Askby Dunvik`),
   },
   {
+    id: 'greek',
+    title: 'an archon',
+    tribes: ['the Myrene', 'the Danai', 'the Korinth', 'the Ionai'],
+    people: list(`
+      Alexis Bion Chloe Damon Elektra Filon Galen Hektor Ione Jason Kora Leander Melina Nikias Orion Phoebe
+      Rhea Simon Thaleia Xanthe Zeno Ariadne Briseis Cadmus Daphne Evander Ianthe Kleon Lyra Myron Nestor Olympia
+      Paris Selene Theron Zoe Andreas Kallias Dione Euclid Hermia Linos Medon Niobe Pallas Straton Timon Xenia`),
+    towns: list(`
+      Argopolis Lykos Naxos Thessa Delphon Koros Mykale Pyros Samos Zakros Ionopolis Halos
+      Eretria Knidos Rhodon Theros Astypolis Megalos Orchos Pharos`),
+  },
+  {
+    id: 'roman',
+    title: 'a consul',
+    tribes: ['the Albani', 'the Tiberi', 'the Corvini', 'the Valerii'],
+    people: list(`
+      Aurelia Brutus Cassia Drusus Flavia Gaius Hortensia Julia Lucius Marcella Nero Octavia Petronia Quintus Rufus Sabina
+      Titus Urban Valeria Antonia Cato Decima Felix Gallus Junius Livia Marius Nerva Paulus Regulus Severa Tullia
+      Varro Albina Camilla Crispus Fabia Galba Lucretia Maximus Porcia Remus Silvia Tacitus Vita Claudia Sergius Hadrian`),
+    towns: list(`
+      Aquilum Bovium Corvinum Durium Florentia Gravium Hadria Junium Lavinium Mantia Novium Ostium
+      Placentia Quirinum Salvium Tarentum Umbria Veronium Castrum Regium`),
+  },
+  {
+    id: 'celtic',
+    title: 'a chieftain',
     tribes: ['the Caradh', 'the Ennog', 'the Morwen', 'the Tirrel'],
-    people: {
-      starts: ['Bran', 'Cael', 'Der', 'Eith', 'Fin', 'Gwen', 'Ior', 'Mael', 'Nes', 'Or', 'Rhos', 'Tal', 'Una', 'Wyn'],
-      ends: ['ach', 'wen', 'an', 'la', 'och', 'eth', 'is', 'ric'],
-    },
-    towns: {
-      starts: ['Aber', 'Bal', 'Car', 'Dun', 'Inver', 'Kil', 'Lan', 'Pen', 'Ros', 'Tre', 'Glen', 'Strath'],
-      ends: ['moy', 'dow', 'garth', 'lo', 'nock', 'ven', 'rie'],
-    },
+    people: list(`
+      Aidan Brigid Conor Deirdre Ewan Fiona Gwen Kieran Lorcan Maeve Niall Oisin Rhys Shona Tegan Una
+      Wynn Bran Catrin Dylan Enid Finn Griff Imogen Keira Llew Moira Nuala Owen Rowan Sorcha Tristan
+      Angus Blair Cormac Duncan Elowen Fergus Isla Mabon Nessa Ronan Teague Bridie Declan Gavin Maren Orla`),
+    towns: list(`
+      Aberlo Balmoy Carrick Dunmore Glenloch Inverlo Kilbride Lanrose Penhallow Rosmoy Strathven Tremoy
+      Dunbar Ballynock Glenmoy Ardlo Kilmoy Corrie Pentreath Duncraig`),
   },
   {
-    tribes: ['the Tuoma', 'the Kaivet', 'the Sarju', 'the Ilmari'],
-    people: {
-      starts: ['Aino', 'Eer', 'Hil', 'Jou', 'Kai', 'Lem', 'Mar', 'Ool', 'Pek', 'Ras', 'Sai', 'Tuu', 'Vell', 'Ansa'],
-      ends: ['kki', 'mo', 'na', 'vi', 'ri', 'tta', 'lo', 'ska'],
-    },
-    towns: {
-      starts: ['Haapa', 'Kuusi', 'Lahti', 'Musta', 'Niemi', 'Pohja', 'Suo', 'Tervo', 'Valko', 'Jarvi', 'Koivu'],
-      ends: ['la', 'salo', 'ranta', 'koski', 'maa', 'pera'],
-    },
+    id: 'egyptian',
+    title: 'a pharaoh',
+    tribes: ['the Amaru', 'the Sekhet', 'the Khemri', 'the Naqada'],
+    people: list(`
+      Amon Bast Djoser Enis Hapi Isis Kebi Luxa Menes Nefer Osei Ptah Ramla Seti Tiye Userkaf
+      Wadjet Anuk Beni Dalila Hatsu Imhotep Khufu Maat Nofret Pepi Rasha Sobek Teti Unas Zahra Ahmose
+      Bennu Femi Horem Iset Kamose Masika Neith Oba Pakhet Ramose Sanura Tamit Akila Khepri Nubia Sennu`),
+    towns: list(`
+      Abydu Behdet Djanet Giseh Henet Iunet Khemet Memfet Nekhen Pesh Rakote Sunet
+      Tamiat Waset Zawyet Kebtu Meidum Ombet Shedet Usiret`),
   },
   {
-    tribes: ['the Azkar', 'the Beloki', 'the Itsaso', 'the Oihan'],
-    people: {
-      starts: ['Ama', 'Beni', 'Edur', 'Gar', 'Iker', 'Joki', 'Lei', 'Mai', 'Nere', 'Oti', 'Sabi', 'Xabi', 'Zuri', 'Uda'],
-      ends: ['ne', 'tz', 'xo', 'ra', 'ko', 'ane', 'gorri'],
-    },
-    towns: {
-      starts: ['Arri', 'Baso', 'Elor', 'Goi', 'Harri', 'Ibar', 'Itur', 'Lar', 'Mendi', 'Ur', 'Zubi', 'Etxe'],
-      ends: ['alde', 'eta', 'buru', 'zar', 'ondo', 'gana', 'berri'],
-    },
-  },
-  {
-    tribes: ['the Sefu', 'the Amaru', 'the Doreh', 'the Naveen'],
-    people: {
-      starts: ['Ada', 'Bas', 'Dja', 'Esh', 'Fari', 'Has', 'Imi', 'Kef', 'Lu', 'Neb', 'Ode', 'Rua', 'Sab', 'Tem'],
-      ends: ['ra', 'mun', 'sha', 'bek', 'li', 'dou', 'neth', 'ma'],
-    },
-    towns: {
-      starts: ['Amma', 'Bekh', 'Dura', 'Hatt', 'Jeb', 'Khor', 'Mena', 'Qas', 'Sura', 'Tel', 'Wad', 'Zah'],
-      ends: ['ran', 'esh', 'ira', 'mut', 'ood', 'ab'],
-    },
+    id: 'persian',
+    title: 'a shah',
+    tribes: ['the Azarid', 'the Zagran', 'the Mehrani', 'the Sorush'],
+    people: list(`
+      Arash Bahar Darius Esther Farid Golnar Hormoz Iraj Jaleh Kaveh Laleh Mina Navid Omid Parisa Roxana
+      Shirin Tahmin Vashti Xerxes Yasmin Zal Anahita Babak Cyra Dara Feray Gita Homa Javed Kamran Leyla
+      Mithra Nasrin Pari Rostam Soraya Taraneh Vahid Yazdan Zaran Atossa Behram Delara Farhad Jamshid Mani Sahar`),
+    towns: list(`
+      Azabad Bamshar Darabad Ferozan Golabad Hamashar Isfara Kermanshar Laristan Mehrabad Nishapar Pasargan
+      Ramshar Shirazan Tabristan Urmia Yazdabad Zaranj Balkhan Susabad`),
   },
 ]
 
@@ -83,7 +110,7 @@ export const TEMPERAMENTS: Temperament[] = [
 export interface Trait {
   id: string
   aggression: number
-  /** Follows "a ruler". */
+  /** Follows the ruler's title: "a jarl". */
   words: string[]
 }
 
@@ -156,4 +183,13 @@ export const PEACE_TERMS: string[] = [
   'A bell was hung at the border, for either side to ring before doing anything stupid',
 ]
 
-export const RELATIONS: string[] = ['a daughter', 'a son', 'a nephew', 'a niece', 'the eldest grandchild', 'a younger sister', 'a cousin nobody had considered']
+/** These have to fit any name. */
+export const RELATIONS: string[] = [
+  'the eldest child',
+  'the youngest child',
+  'the eldest grandchild',
+  'a cousin nobody had considered',
+  'the child of a favourite sister',
+  'an old friend of the family',
+  'a foundling raised in the hall',
+]

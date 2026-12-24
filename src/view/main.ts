@@ -1,11 +1,15 @@
 import { NAME_STYLES } from '../data/names.ts'
+import { POWERS, type Power } from '../data/powers.ts'
+import { HEIGHT, WIDTH } from '../sim/island.ts'
 import { YEARS } from '../sim/simulate.ts'
+import type { Intervention } from '../sim/world.ts'
+import { readActs, writeActs } from './acts.ts'
 import { ART_H, ART_W, inside } from './bottle.ts'
-import { clamp, MAX_ZOOM, project, WHOLE, zoomAt, type Camera } from './camera.ts'
+import { clamp, MAX_ZOOM, project, unproject, WHOLE, zoomAt, type Camera } from './camera.ts'
 import { Painter, CLOSE_FROM } from './draw.ts'
-import { createHistory, type Line, type Place, type Snapshot } from './history.ts'
+import { createHistory, peoplesOf, type Line, type Place, type Snapshot } from './history.ts'
 import { ROOFS } from './sprites.ts'
-import { centre } from './terrain.ts'
+import { centre, tileOf } from './terrain.ts'
 
 const LATELY = 7
 /** For how many years the map names a town after something happened there. */
@@ -24,8 +28,11 @@ function make(tag: string, className = '', text = ''): HTMLElement {
   return element
 }
 
-const seed = new URLSearchParams(location.search).get('seed')?.trim() || 'holm'
-const history = createHistory(seed)
+const address = new URLSearchParams(location.search)
+const seed = address.get('seed')?.trim() || 'holm'
+/** In the order they were done, which need not be the order of their years. */
+let acts = readActs(address.get('acts'))
+let history = createHistory(seed, acts)
 const painter = new Painter(history)
 const screen = find<HTMLCanvasElement>('canvas')
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
@@ -41,6 +48,8 @@ let year = 1
 let playing = false
 let dragging = false
 let open: Place | null = null
+/** The power that the next pick on the island will use. */
+let aiming: Power | null = null
 /** Moves water, fire and people, also while the years stand still. */
 let seconds = 0
 let camera = WHOLE
@@ -51,9 +60,21 @@ const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1)
 
 /* Things that stay the same for the whole history */
 
+const peoples = peoplesOf(history.world)
+const NAMES = new RegExp(`\\b(${[...peoples.keys()].join('|')})\\b`)
+
+/** Every name wears the colour of its people, so it is clear whose side everyone is on. */
+function coloured(text: string): (Node | string)[] {
+  // Splitting by a group keeps what matched, at the odd places.
+  return text.split(NAMES).map((part, i) => (i % 2 ? make('span', `people${peoples.get(part)}`, part) : part))
+}
+
 function entry({ event, text }: Line): HTMLElement {
-  const item = make('li')
-  item.append(make('b', '', String(event.year)), make('span', '', text))
+  const item = make('li', history.touched.has(event.id) ? 'touched' : '')
+  const words = make('span')
+  words.append(...coloured(text))
+  if (history.touched.has(event.id)) words.append(make('i', 'unseen', ' (your doing)'))
+  item.append(make('b', '', String(event.year)), words)
   return item
 }
 
@@ -61,45 +82,145 @@ find<HTMLInputElement>('#seed').value = seed
 document.title = `Holm, grown from ${seed}`
 scrub.max = String(YEARS)
 
-const lately = history.lines.map((line) => ({ line, item: entry(line) }))
-find('#lately ol').append(...lately.map(({ item }) => item).toReversed())
+/* Things that change when the god does something */
 
-const buttons = history.places.map((place) => {
-  const button = make('button', 'place') as HTMLButtonElement
-  button.type = 'button'
-  button.append(make('span', 'tag', place.name))
-  button.addEventListener('click', (e) => {
-    e.stopPropagation()
-    openStory(place)
-  })
-  return { place, button }
-})
-find('#places').append(...buttons.map(({ button }) => button))
+let lately: { line: Line; item: HTMLElement }[] = []
+let buttons: { place: Place; button: HTMLButtonElement }[] = []
 
 const share = (y: number) => `${((y - 1) / (YEARS - 1)) * 100}%`
-for (const { from } of history.chapters.slice(1)) {
-  const mark = make('i', 'chapter')
-  mark.style.left = share(from)
-  find('#marks').append(mark)
+function showHistory(): void {
+  lately = history.lines.map((line) => ({ line, item: entry(line) }))
+  find('#lately ol').replaceChildren(...lately.map(({ item }) => item).toReversed())
+
+  buttons = history.places.map((place) => {
+    const button = make('button', 'place') as HTMLButtonElement
+    button.type = 'button'
+    button.append(make('span', 'tag', place.name))
+    button.addEventListener('click', (e) => {
+      e.stopPropagation()
+      if (aiming) act(place)
+      else openStory(place)
+    })
+    return { place, button }
+  })
+  find('#places').replaceChildren(...buttons.map(({ button }) => button))
+
+  const marks: HTMLElement[] = []
+  history.snapshots.forEach((s, i) => {
+    if (!s.war || history.snapshots[i - 1]?.war) return
+    const end = history.snapshots.slice(i).find((later) => !later.war)?.year ?? YEARS
+    const mark = make('i', 'war')
+    mark.style.left = share(s.year)
+    mark.style.right = `calc(100% - ${share(end)})`
+    marks.push(mark)
+  })
+  const pin = (kind: string, y: number) => {
+    const mark = make('i', kind)
+    mark.style.left = share(y)
+    marks.push(mark)
+  }
+  for (const { from } of history.chapters.slice(1)) pin('chapter', from)
+  for (const { act, event } of history.world.outcomes) if (event !== null) pin('act', act.year)
+  find('#marks').replaceChildren(...marks)
 }
-history.snapshots.forEach((s, i) => {
-  if (!s.war || history.snapshots[i - 1]?.war) return
-  const end = history.snapshots.slice(i).find((later) => !later.war)?.year ?? YEARS
-  const mark = make('i', 'war')
-  mark.style.left = share(s.year)
-  mark.style.right = `calc(100% - ${share(end)})`
-  find('#marks').prepend(mark)
+
+/* The god */
+
+const more = find('#more')
+
+function say(text: string): void {
+  find('#word').replaceChildren(...coloured(text))
+  unfold(false)
+}
+
+/** Shows two lines, with a way to read the rest if there is more. */
+function unfold(whole: boolean): void {
+  const word = find('#word')
+  word.classList.toggle('whole', whole)
+  more.hidden = !whole && word.scrollHeight <= word.clientHeight + 1
+  more.textContent = whole ? 'Less' : 'More'
+  more.setAttribute('aria-expanded', String(whole))
+}
+
+more.addEventListener('click', () => unfold(!find('#word').classList.contains('whole')))
+
+const powers = (Object.keys(POWERS) as Power[]).map((power) => {
+  const { name, cost } = POWERS[power]
+  const button = make('button', '', `${name} `) as HTMLButtonElement
+  button.type = 'button'
+  button.append(make('small', '', String(cost)))
+  button.setAttribute('aria-label', `${name}, costs ${cost} belief`)
+  button.addEventListener('click', () => aim(aiming === power ? null : power))
+  find('#powers').append(button)
+  return { power, button }
+})
+
+function aim(power: Power | null): void {
+  aiming = power
+  if (power) playing = false
+  bottle.classList.toggle('aiming', power !== null)
+  say(power ? POWERS[power].aim : '')
+  render()
+  look()
+}
+
+/** Grows the island again with these acts. Everything before the first change stays as it was. */
+function rewrite(next: Intervention[]): void {
+  const { outcomes } = history.world
+  const had = new Set(outcomes.filter((o) => o.event !== null).map((o) => o.act))
+  acts = next
+  history = createHistory(seed, acts)
+  painter.follow(history)
+  const lost = history.world.outcomes.find((o) => o.event === null && had.has(o.act))
+  if (lost) say(`Your ${lost.act.power} in ${lost.act.year} no longer happens: ${lost.refused === 'belief' ? 'too little belief by then' : 'nothing is there now'}.`)
+
+  const query = new URLSearchParams({ seed, ...(acts.length > 0 && { acts: writeActs(acts) }) })
+  window.history.replaceState(null, '', `?${query}`)
+  showHistory()
+  const same = open && history.places.find((p) => p.x === open!.x && p.y === open!.y)
+  open = null
+  if (same) fillStory(same)
+  render()
+  look()
+}
+
+/** The year on show is over, so an act belongs to the next one. */
+function act(at: { x: number; y: number }): void {
+  const power = aiming!
+  const done: Intervention = { power, year: year + 1, x: at.x, y: at.y }
+  const outcome = createHistory(seed, [...acts, done]).world.outcomes.find((o) => o.act === done)!
+  if (outcome.event === null) {
+    say(outcome.refused === 'belief' ? 'Too few people believe in you for that.' : power === 'rain' ? 'Nobody lives there to be rained on.' : 'There is no town or forest there to strike.')
+    return
+  }
+  aim(null)
+  year++
+  owed = 0
+  rewrite([...acts, done])
+  if (!find('#word').textContent) say(history.lines.find(({ event }) => event.id === outcome.event)?.text ?? '')
+}
+
+find('#undo').addEventListener('click', () => {
+  const last = acts.at(-1)
+  if (!last) return
+  aim(null)
+  say(`Your ${last.power} in ${last.year} never happened.`)
+  rewrite(acts.slice(0, -1))
 })
 
 /* The story of one place */
 
 let storyItems: { line: Line; item: HTMLElement }[] = []
 
-function openStory(place: Place): void {
+function fillStory(place: Place): void {
   open = place
   storyItems = place.story.map((line) => ({ line, item: entry(line) }))
   find('#story h2').textContent = place.name
   find('#story ol').replaceChildren(...storyItems.map(({ item }) => item))
+}
+
+function openStory(place: Place): void {
+  fillStory(place)
   render()
   story.scrollTop = 0
   find('#story h2').focus({ preventScroll: true })
@@ -127,8 +248,8 @@ function about(place: Place, now: Snapshot): string {
   const rule = town.freeUnder
     ? `${people}, free of ${tribe.name} and led by ${town.freeUnder}.`
     : tribe.capital === town.id
-      ? `${people}. ${tribe.ruler} rules ${tribe.name} from here.`
-      : `${people} of ${tribe.name}, under ${tribe.ruler}.`
+      ? `${people}. ${capital(tribe.title)} ${tribe.ruler} rules ${tribe.name} from here.`
+      : `${people} of ${tribe.name}, under ${capital(tribe.title)} ${tribe.ruler}.`
   return town.wonder ? `${rule} Home of ${town.wonder}.` : rule
 }
 
@@ -142,13 +263,17 @@ function paint(): void {
 /** Shows the island from where the camera now is, and keeps the town buttons on their towns. */
 function look(): void {
   const pixel = bottle.clientWidth / ART_W
+  const above: { x: number; y: number }[] = []
   for (const { place, button } of buttons) {
     const { x, y } = centre(place)
     const at = project(camera, x + 0.5, y + 0.5)
     button.style.left = `${(at.x / ART_W) * 100}%`
     button.style.top = `${(at.y / ART_H) * 100}%`
-    // No room above the town for its name: put it below.
-    button.classList.toggle('low', at.y * pixel < 17 * camera.zoom + 28)
+    // No room above the town for its name, or another name there already: put it below.
+    const crowded = above.some((o) => Math.abs(o.x - at.x) * pixel < 70 && Math.abs(o.y - at.y) * pixel < 22)
+    const low = at.y * pixel < 17 * camera.zoom + 28 || (!button.hidden && crowded)
+    if (!low && !button.hidden) above.push(at)
+    button.classList.toggle('low', low)
     button.classList.toggle('away', !inside(Math.round(at.x), Math.round(at.y)))
   }
   bottle.style.setProperty('--closeness', String(camera.zoom))
@@ -168,6 +293,16 @@ function render(): void {
   find('#trouble').textContent = [now.war && 'War', now.drought && 'Drought'].filter(Boolean).join(' and ')
   playButton.textContent = playing ? 'Pause' : year === YEARS ? 'Replay' : 'Play'
 
+  const belief = Math.floor(now.belief)
+  find<HTMLMeterElement>('meter').value = belief
+  find('#belief b').textContent = String(belief)
+  for (const { power, button } of powers) {
+    button.disabled = year === YEARS || now.belief < POWERS[power].cost
+    button.setAttribute('aria-pressed', String(aiming === power))
+  }
+  if (aiming && powers.find(({ power }) => power === aiming)!.button.disabled) aim(null)
+  find<HTMLButtonElement>('#undo').disabled = acts.length === 0
+
   const past = lately.filter(({ line }) => line.event.year <= year)
   const shown = new Set(past.slice(-LATELY))
   for (const each of lately) each.item.hidden = !shown.has(each)
@@ -186,7 +321,7 @@ function render(): void {
       const towns = now.towns.filter((t) => t.tribe === i && t.goneSince === null && !t.freeUnder)
       const people = towns.reduce((sum, t) => sum + t.pop, 0)
       const item = make('li', '', capital(tribe.name))
-      item.append(make('i', 'ruler', ` under ${tribe.ruler}`), ' ')
+      item.append(make('i', 'ruler', ` under ${capital(tribe.title)} ${tribe.ruler}`), ' ')
       item.style.setProperty('--roof', ROOFS[i]!.r)
       item.append(make('span', '', `${towns.length} ${towns.length === 1 ? 'town' : 'towns'}, ${people} people`))
       return item
@@ -196,7 +331,7 @@ function render(): void {
   story.hidden = !open
   find('#lately').hidden = open !== null
   if (open) {
-    find('#story .about').textContent = about(open, now)
+    find('#story .about').replaceChildren(...coloured(about(open, now)))
     // Someone reading the latest line keeps seeing the latest line.
     const following = playing && story.scrollTop > 0 && story.scrollHeight - story.scrollTop - story.clientHeight < 40
     for (const { line, item } of storyItems) item.hidden = line.event.year > year
@@ -211,6 +346,7 @@ const speed = () => Number(find<HTMLInputElement>('#speeds :checked').value)
 
 function setPlaying(on: boolean): void {
   if (on && year === YEARS) year = 1
+  if (on && aiming) aim(null)
   playing = on
   render()
 }
@@ -239,7 +375,7 @@ function frame(time: number): void {
     look()
   }
   sincePaint += passed
-  if (sincePaint > (camera.zoom >= CLOSE_FROM ? 0.08 : 0.4) && !calm.matches) {
+  if (sincePaint > (camera.zoom >= CLOSE_FROM || painter.stormy(year) ? 0.08 : 0.4) && !calm.matches) {
     seconds += sincePaint
     sincePaint = 0
     paint()
@@ -252,10 +388,11 @@ function frame(time: number): void {
  * shrinks it to size, so art pixels look even at any scale.
  */
 function fit(): void {
+  unfold(false)
   const beside = innerWidth > 820
   const wide = beside ? find('#stage').clientWidth : document.documentElement.clientWidth - 6
   // Everything above and below the bottle stays on screen with it.
-  const rest = find('header').offsetHeight + find('#time').offsetHeight + 38
+  const rest = find('header').offsetHeight + find('#god').offsetHeight + find('#time').offsetHeight + 38
   const tall = beside ? Math.max(ART_H, innerHeight - rest) : Infinity
   const scale = Math.min(wide / ART_W, tall / ART_H)
   const whole = Math.ceil(scale * devicePixelRatio)
@@ -362,8 +499,7 @@ const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRigh
 function surprise(): string {
   const pick = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length)]!
   const word = () => {
-    const { starts, ends } = pick(NAME_STYLES).towns
-    return (pick(starts) + pick(ends)).toLowerCase()
+    return pick(pick(NAME_STYLES).towns).toLowerCase()
   }
   return `${word()} ${word()}`
 }
@@ -380,9 +516,19 @@ scrub.addEventListener('pointerdown', () => (dragging = true))
 for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => (dragging = false))
 playButton.addEventListener('click', () => setPlaying(!playing))
 find('#close').addEventListener('click', closeStory)
-bottle.addEventListener('click', closeStory)
+bottle.addEventListener('click', (e) => {
+  if (!aiming) return closeStory()
+  const { x, y } = onBottle(e)
+  const spot = unproject(camera, x, y)
+  const tile = tileOf(spot.x, spot.y)
+  if (tile.x < 0 || tile.y < 0 || tile.x >= WIDTH || tile.y >= HEIGHT) say('That is beyond your island.')
+  else act(tile)
+})
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeStory()
+  if (e.key === 'Escape') {
+    if (aiming) aim(null)
+    else closeStory()
+  }
   if (!(e.target as Element).closest('input') && !e.metaKey && !e.ctrlKey) {
     if (e.key === '+' || e.key === '=') zoomBy(1.7)
     if (e.key === '-') zoomBy(1 / 1.7)
@@ -399,6 +545,7 @@ addEventListener('keydown', (e) => {
 })
 addEventListener('resize', fit)
 
+showHistory()
 render()
 fit()
 document.fonts.ready.then(fit)

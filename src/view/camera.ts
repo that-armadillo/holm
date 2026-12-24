@@ -27,6 +27,12 @@ export const project = (c: Camera, x: number, y: number) => ({
   y: (y - c.y) * c.zoom + ART_H / 2,
 })
 
+/** The other way round. */
+export const unproject = (c: Camera, x: number, y: number) => ({
+  x: (x - ART_W / 2) / c.zoom + c.x,
+  y: (y - ART_H / 2) / c.zoom + c.y,
+})
+
 /** Zooms while the spot under the pointer stays under the pointer. */
 export function zoomAt(c: Camera, factor: number, atX: number, atY: number): Camera {
   const zoom = limit(c.zoom * factor, 1, MAX_ZOOM)

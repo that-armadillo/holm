@@ -47,10 +47,12 @@ function nowadays(w: World): string {
 }
 
 export function printChronicle(w: World): string {
-  const act = w.events.find((e) => e.type === 'smite')
-  const touched = act ? consequences(w, act.id) : new Set<number>()
+  const acts = w.outcomes.flatMap(({ event }) => (event === null ? [] : [w.events[event]!]))
+  const touched = consequences(w, ...acts.map((e) => e.id))
   const out = [`HOLM, the island grown from "${w.seed}"`]
-  if (act) out.push(`\nYou struck ${act.vars.town} in ${act.year}. What people trace back to that is marked with *.`)
+  if (acts.length > 0) {
+    out.push(`\nYour doing: ${acts.map((e) => lookBack(e, w.year)).join(', ')}. What people trace back to that is marked with *.`)
+  }
   for (const chapter of tell(w)) {
     out.push(`\n\n${chapter.title.toUpperCase()}  (${chapter.from} to ${chapter.to})\n`)
     for (const { event, text } of chapter.entries) {
@@ -65,8 +67,8 @@ export function printChronicle(w: World): string {
 
 /** What the struck world lost and gained, set against the one left alone. */
 export function printComparison(alone: World, struck: World): string {
-  const act = struck.events.find((e) => e.type === 'smite')!
-  const big = (w: World) => w.events.filter((e) => EVENTS[e.type].weight === 3 && e.year >= act.year && e.type !== 'smite')
+  const from = Math.min(...struck.outcomes.map(({ act }) => act.year))
+  const big = (w: World) => w.events.filter((e) => EVENTS[e.type].weight === 3 && e.year >= from)
   // The same thing a few years sooner or later still counts as having happened.
   const inBoth = (e: HistoryEvent) =>
     struck.events.some((o) => o.type === e.type && Math.abs(o.year - e.year) <= 10 && nameOf(o) === nameOf(e))
@@ -76,11 +78,11 @@ export function printComparison(alone: World, struck: World): string {
   const people = (w: World) => livingTowns(w).reduce((sum, t) => sum + t.pop, 0)
   const summary = (w: World) => wrap(`${livingTowns(w).length} towns, ${people(w)} people. ${seat(w)}.`, '         ')
   return [
-    `\n\nIF YOU HAD LEFT ${String(act.vars.town).toUpperCase()} ALONE\n`,
+    '\n\nIF YOU HAD LEFT THEM ALONE\n',
     'These things would have happened, and now never did:\n',
     list.join('\n') || '       Nothing of note.',
     `\nIn ${struck.year}:`,
     `  Alone: ${summary(alone)}`,
-    `  Struck: ${summary(struck)}`,
+    `  Yours: ${summary(struck)}`,
   ].join('\n')
 }

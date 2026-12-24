@@ -36,7 +36,7 @@ const clothes = (tribe: number, who: number) => ({ c: CLOTHES[tribe]!, t: HAIR[w
 /** Everyone out and about. The same moment always gives the same picture. */
 export class People {
   constructor(
-    private readonly history: History,
+    public history: History,
     private readonly terrain: Terrain,
   ) {}
 

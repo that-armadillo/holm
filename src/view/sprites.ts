@@ -11,6 +11,7 @@ const FAR = {
   pine: ['.n.', '.nN', 'nnN', 'nNN', '.p.'],
   fire: ['.o..', 'oo.o', 'oyoo', 'yyyo'],
   fire2: ['..o.', 'o.oo', 'ooyo', 'oyyy'],
+  charred: ['.d.', '.dS', '.d.'],
   grave: ['.k.', 'kkk', '.k.', '.k.'],
 }
 
