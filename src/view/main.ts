@@ -14,10 +14,13 @@ import { familyOf, GENERATION, homeOf, householdsOf, listed, livingIn, type Fami
 import { askedIn, createHistory, namesOf, type Line, type MythView, type Place, type Snapshot } from './history.ts'
 import { leadsTo, loadShelf, shelve, storeShelf } from './shelf.ts'
 import { FINE, ROOFS } from './sprites.ts'
+import { BORDER, POWER_WEAVES } from './motifs.ts'
+import { TAPESTRY_W, weaveMyth } from './tapestry.ts'
 import { centre, tileOf } from './terrain.ts'
+import { draw, plain, weaveYears, woven, wovenUpTo, YEARS_TALL, type YearCloth } from './weave.ts'
 
 /** How many headlines go by under the powers. */
-const PASSING = 3
+const PASSING = 2
 /** For how many years the map names a town after something happened there. */
 const NEWS = 3
 /** How old a headline can be, in years. */
@@ -59,7 +62,7 @@ let history = createHistory(seed, acts)
 let kin = asked?.kin
 let family: Family | null = kin ? familyOf(history, kin) : null
 const painter = new Painter(history)
-const screen = find<HTMLCanvasElement>('canvas')
+const screen = find<HTMLCanvasElement>('#bottle canvas')
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 /** One column: the map on the first screen, what there is to read under it. */
 const narrow = matchMedia('(max-width: 820px)')
@@ -134,10 +137,10 @@ let headings: { from: number; item: HTMLElement }[] = []
 /** The years in which there is something to read. */
 let newsy = new Set<number>()
 let buttons: { place: Place; button: HTMLButtonElement; plea: HTMLElement }[] = []
-/** On the timeline, wars and chapters, with the years they run from and to. */
-let marks: { mark: HTMLElement; from: number; to: number }[] = []
+/** The timeline. It is woven once, and then shown as far as the years have been seen. */
+let years: YearCloth
+const cloth = find<HTMLCanvasElement>('#cloth')
 
-const share = (y: number) => `${((y - 1) / (YEARS - 1)) * 100}%`
 function showHistory(): void {
   lately = history.lines.map((line) => ({ line, item: entry(line) }))
   newsy = new Set(history.lines.map(({ event }) => event.year))
@@ -167,32 +170,19 @@ function showHistory(): void {
   })
   find('#places').replaceChildren(...buttons.map(({ button }) => button))
 
-  marks = []
-  history.snapshots.forEach((s, i) => {
-    if (!s.war || history.snapshots[i - 1]?.war) return
-    const end = history.snapshots.slice(i).find((later) => !later.war)?.year ?? YEARS
-    const mark = make('i', 'war')
-    mark.style.left = share(s.year)
-    marks.push({ mark, from: s.year, to: end })
-  })
-  const pin = (kind: string, y: number) => {
-    const mark = make('i', kind)
-    mark.style.left = share(y)
-    return mark
-  }
-  marks.push(...history.chapters.slice(1).map(({ from }) => ({ mark: pin('chapter', from), from, to: from })))
-  // What the god did is no secret, so that it can be found again.
-  const deeds = history.world.outcomes.filter(({ event }) => event !== null).map(({ act }) => pin('act', act.year))
-  find('#marks').replaceChildren(...marks.map(({ mark }) => mark), ...deeds)
-  showMarks()
+  weave()
+}
+
+/** As many stitches as fit beside each other, each of them whole pixels wide. */
+function weave(): void {
+  const stitch = cloth.clientHeight / YEARS_TALL
+  years = weaveYears(history, Math.max(60, Math.round(cloth.clientWidth / stitch)))
+  showYears()
 }
 
 /** Nothing on the timeline tells what is still to come, not even how long a war will last. */
-function showMarks(): void {
-  for (const { mark, from, to } of marks) {
-    mark.hidden = from > reached
-    if (to > from) mark.style.right = `calc(100% - ${share(Math.min(to, reached))})`
-  }
+function showYears(): void {
+  draw(cloth, wovenUpTo(years, reached), Math.ceil((cloth.clientHeight / YEARS_TALL) * devicePixelRatio))
 }
 
 /* The god */
@@ -203,8 +193,8 @@ function say(text: string): void {
 
 function powerButton(power: Power): HTMLButtonElement {
   const { name, cost } = POWERS[power]
-  const button = plainButton(`${name} `, () => aim(aiming === power ? null : power))
-  button.append(make('small', '', String(cost)))
+  const button = plainButton('', () => aim(aiming === power ? null : power))
+  button.append(woven(POWER_WEAVES[power].map((row) => [...row]), 9), make('span', '', name), ' ', make('small', '', String(cost)))
   button.setAttribute('aria-label', `${name}, costs ${cost} belief`)
   return button
 }
@@ -446,8 +436,18 @@ for (const text of [find('#reading'), card]) {
   })
 }
 
+/** What a tribe wove about a story, the time it told this version. */
+function tapestry(kind: MythView['kind'], figure: string, version: number, tribe: number): HTMLCanvasElement {
+  // Fine enough for the widest it is shown, on a sharp screen.
+  const picture = woven(weaveMyth(kind, figure, version, tribe), Math.ceil((420 * devicePixelRatio) / TAPESTRY_W))
+  picture.className = 'tapestry'
+  picture.role = 'img'
+  picture.ariaLabel = ['Tapestry of what happened, with nobody in it yet', `Tapestry of ${figure}`, `Tapestry of ${figure}, the wrong way round, with a ruler beside`, `Tapestry with a hole where ${figure} was`][version]!
+  return picture
+}
+
 /** The newest version of a story, beside what really happened. */
-function mythCard({ tribe, figure, truth, told }: MythView): HTMLElement {
+function mythCard({ tribe, kind, figure, truth, told }: MythView): HTMLElement {
   const card = make('article', 'myth')
   const now = told.at(-1)!
   const title = told.length > 1 ? figure : String(now.event.vars.story)
@@ -457,7 +457,7 @@ function mythCard({ tribe, figure, truth, told }: MythView): HTMLElement {
   words.append(...coloured(now.text))
   const really = make('p', 'truth')
   really.append(make('b', '', `What happened in ${truth.event.year}`), ...coloured(truth.text))
-  card.append(make('h3', '', capital(title)), who, words, really)
+  card.append(make('h3', '', capital(title)), who, tapestry(kind, figure, told.length - 1, tribe), words, really)
   return card
 }
 
@@ -484,14 +484,20 @@ function showMyths(): void {
   known.sort((a, b) => b.told.at(-1)!.event.year - a.told.at(-1)!.event.year)
   find('#myths').replaceChildren(
     ...known.map((myth) => {
-      const { tribe, figure, told } = myth
+      const { tribe, kind, figure, told } = myth
       const card = mythCard(myth)
       if (told.length > 1) {
         const older = make('details') as HTMLDetailsElement
         older.dataset.myth = `${tribe} ${figure}`
         older.open = opened.has(older.dataset.myth)
         const list = make('ol')
-        list.append(...told.slice(0, -1).map(entry))
+        list.append(
+          ...told.slice(0, -1).map((line, version) => {
+            const item = entry(line)
+            item.lastElementChild!.prepend(tapestry(kind, figure, version, tribe))
+            return item
+          }),
+        )
         older.append(make('summary', '', 'How they told it before'), list)
         card.append(older)
       }
@@ -905,7 +911,7 @@ function render(): void {
   const now = snapshotOf(year)
   if (year > reached) {
     reached = year
-    showMarks()
+    showYears()
   }
   scrub.value = String(year)
   scrub.setAttribute('aria-valuetext', `Year ${year}`)
@@ -1096,7 +1102,7 @@ function advance(passed: number): void {
   if (stop) {
     if (year > reached) {
       reached = year
-      showMarks()
+      showYears()
     }
     showCards(stop.map((line) => ({ line })))
     return
@@ -1147,6 +1153,7 @@ function fit(): void {
   bottle.style.height = `${ART_H * scale}px`
   screen.width = ART_W * whole
   screen.height = ART_H * whole
+  weave()
   look()
 }
 
@@ -1346,6 +1353,12 @@ addEventListener('pagehide', () => {
   }
 })
 find('form').addEventListener('submit', () => (startsOver = true))
+
+// Cloth for the page itself. style.css has a plain colour for when this is not wanted.
+const { style } = document.documentElement
+style.setProperty('--weave-red', `url(${woven(plain(24, 24, 'x'), 4).toDataURL()})`)
+style.setProperty('--weave-ink', `url(${woven(plain(24, 24, 'k'), 4).toDataURL()})`)
+style.setProperty('--border', `url(${woven(BORDER.map((row) => [...row]), 4).toDataURL()})`)
 
 showHistory()
 fillFamily()

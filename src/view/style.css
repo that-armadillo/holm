@@ -1,24 +1,52 @@
-@import '@fontsource/jersey-10/latin-400.css';
+@import '@fontsource/jacquard-24/latin-400.css';
+@import '@fontsource/alegreya-sans/latin-700.css';
+@import '@fontsource/alegreya-sans/latin-ext-700.css';
+@import '@fontsource/alegreya-sans/latin-800.css';
 @import '@fontsource/alegreya/latin-400.css';
 @import '@fontsource/alegreya/latin-ext-400.css';
 
 :root {
-  --wall: #40354f;
-  --wall-deep: #30273d;
-  --foam: #ecf3e6;
-  --mist: #bdb3c9;
-  --cork: #dba968;
-  --glass: #8fd0c0;
-  --madder: #e2695a;
-  --alarm: #f59a8c;
-  --thumb: 18px;
-  --people0: #f5ab9c;
-  --people1: #c3b8ff;
-  --yours: #ffe27a;
+  /* The three grounds: red around the island, wool for what is picked up or read at a glance, ink for time and stories. */
+  --red: #6d1f1b;
+  --wool: #efe3c8;
+  --wool-lit: #fffaf0;
+  --ink: #171c33;
+  --gold: #eab23c;
+  --madder: #a02c1c;
+  --umber: #6b3f08;
+  /* On red and on ink. What lies on wool changes these below. */
+  --text: #f8efdc;
+  --quiet: #e4d2bb;
+  --accent: var(--gold);
+  --alarm: #ffb09f;
+  --people0: #ffab98;
+  --people1: #c6c0ff;
+  --yours: #ffd670;
   --kin: #8df3ff;
+  --focus: #fffaf0;
+  --thumb: 18px;
+  --plain: 'Alegreya Sans', system-ui, sans-serif;
+  --old: 'Jacquard 24', 'Alegreya', serif;
   font: 400 1.125rem/1.5 Alegreya, Georgia, serif;
-  color: var(--foam);
-  background: var(--wall);
+  color: var(--text);
+  background: var(--red) var(--weave-red, none) 0 0 / 48px;
+}
+
+.tag,
+#card,
+#powers button,
+#asking button,
+#households button {
+  --text: var(--ink);
+  --quiet: #55453b;
+  --accent: var(--madder);
+  --people0: #a02c1c;
+  --people1: #4837a4;
+  --yours: #6b3f08;
+  --kin: #0c5668;
+  --focus: var(--ink);
+  background: var(--wool);
+  color: var(--text);
 }
 
 * {
@@ -34,16 +62,16 @@ body {
   min-height: 100dvh;
 }
 
-h1,
 h2,
+h3,
 #now,
 button,
 label,
 legend,
+summary,
 .tag {
-  font-family: 'Jersey 10', monospace;
-  font-weight: 400;
-  letter-spacing: 0.02em;
+  font-family: var(--plain);
+  font-weight: 700;
 }
 
 h1,
@@ -58,21 +86,20 @@ fieldset {
   list-style: none;
 }
 
-#now,
 button,
 label {
-  font-size: 1.3rem;
-}
-
-button,
-input {
-  color: inherit;
+  font-size: 1.1rem;
+  line-height: 1.2;
 }
 
 button {
-  padding: 0.25rem 0.9rem;
-  border: 2px solid var(--cork);
-  background: none;
+  /* A patch, sewn on. The seam is a real border, so that it is there without any colours too. */
+  --patch: var(--wool);
+  padding: 0.4rem 0.9rem;
+  border: 2px dashed var(--madder);
+  background: var(--patch);
+  box-shadow: 0 0 0 3px var(--patch);
+  color: var(--ink);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -86,12 +113,34 @@ summary {
 }
 
 button:hover {
-  background: var(--wall-deep);
+  --patch: var(--wool-lit);
+}
+
+#play,
+#go-on {
+  --patch: var(--gold);
+  border-color: var(--umber);
+}
+
+:is(#play, #go-on):hover {
+  --patch: #ffd36b;
+}
+
+/* Not sewn on: these are words, or things on the map. */
+.place,
+.tabs button,
+.close,
+#passing,
+#put-away {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
 }
 
 :focus-visible {
-  outline: 2px solid var(--foam);
-  outline-offset: 2px;
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
 }
 
 header {
@@ -105,16 +154,17 @@ header {
 h1 {
   min-width: 0;
   overflow: hidden;
-  font-size: 2.2rem;
-  line-height: 1.1;
+  /* Room for the tail of the H. */
+  padding-block: 0.1rem 0.2rem;
+  font: 400 2.6rem/1 var(--old);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 h1 small {
   margin-left: 0.3rem;
-  font-size: 1.4rem;
-  color: var(--mist);
+  font: 700 1.2rem/1 var(--plain);
+  color: var(--quiet);
 }
 
 form {
@@ -130,8 +180,9 @@ form input {
   width: 6rem;
   min-width: 0;
   padding: 0.4rem 0.6rem;
-  border: 2px solid var(--mist);
-  background: var(--wall-deep);
+  border: 2px solid var(--quiet);
+  background: var(--wool);
+  color: var(--ink);
   font: inherit;
 }
 
@@ -145,13 +196,14 @@ form input {
 
 main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(17rem, 30vw, 22rem);
-  gap: clamp(1.25rem, 3vw, 3rem);
-  padding: 0.75rem clamp(0.75rem, 2vw, 2rem);
+  grid-template-columns: minmax(0, 1fr) clamp(20rem, 32vw, 27rem);
+  gap: clamp(1rem, 2vw, 2rem);
+  padding-left: clamp(0.75rem, 2vw, 2rem);
 }
 
 #stage {
   min-width: 0;
+  padding-block: 0.6rem;
   container-type: inline-size;
 }
 
@@ -184,23 +236,18 @@ main {
 /* In the empty corner under the neck. */
 #zoom {
   position: absolute;
-  right: 0;
+  right: 3px;
   bottom: 3%;
   display: grid;
-  gap: 0.4rem;
+  gap: 0.8rem;
 }
 
 #zoom button {
   width: 2.3rem;
   height: 2.3rem;
   padding: 0;
-  font-size: 1.8rem;
+  font-size: 1.6rem;
   line-height: 1;
-}
-
-#zoom button:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 
 canvas {
@@ -229,7 +276,7 @@ canvas {
   content: '';
   position: absolute;
   inset: -3px;
-  border: 2px solid var(--foam);
+  border: 3px solid var(--wool-lit);
 }
 
 .tag {
@@ -237,11 +284,12 @@ canvas {
   bottom: calc(100% + 1px);
   left: 50%;
   translate: calc(-50% + var(--nudge, 0px));
-  padding: 0 0.35rem;
-  background: var(--wall-deep);
-  color: var(--foam);
-  font-size: 1.15rem;
-  line-height: 1.1;
+  padding: 0.05rem 0.4rem 0.1rem;
+  /* The edge keeps wool apart from the sand of a beach. */
+  border: solid var(--ink);
+  border-width: 0 0 2px;
+  font-size: 1.05rem;
+  line-height: 1.15;
   white-space: nowrap;
   pointer-events: none;
   visibility: hidden;
@@ -258,8 +306,8 @@ canvas {
 
 .tag small {
   display: none;
-  font-size: 1rem;
-  color: var(--yours);
+  font-size: 0.95rem;
+  color: var(--accent);
 }
 
 .asks .tag small {
@@ -280,8 +328,10 @@ canvas {
   content: '';
   position: absolute;
   inset: 0;
-  border: 3px solid var(--foam);
+  border: 4px solid var(--wool-lit);
   border-radius: 50%;
+  /* Seen on snow and on forest alike. */
+  box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--ink);
   pointer-events: none;
 }
 
@@ -290,7 +340,7 @@ canvas {
 }
 
 .place.wanted::after {
-  border-color: var(--yours);
+  border-color: var(--gold);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -312,109 +362,148 @@ canvas {
 }
 
 #god {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template: 'belief belief powers' auto 'regard undo powers' auto 'telling telling powers' 1fr / 1fr auto auto;
   align-items: center;
-  gap: 0.4rem 0.75rem;
-  max-width: 52rem;
-  margin: 0.4rem auto 0.3rem;
+  gap: 0.2rem 1.25rem;
+  max-width: 60rem;
+  margin: 0.3rem auto 0.7rem;
 }
 
 #belief {
+  grid-area: belief;
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-family: 'Jersey 10', monospace;
-  font-size: 1.3rem;
+  font: 700 1.15rem/1 var(--plain);
 }
 
 #belief b {
   min-width: 3ch;
-  font-weight: 400;
+  font: 800 1.35rem/1 var(--plain);
+  font-variant-numeric: lining-nums tabular-nums;
   color: var(--yours);
 }
 
 meter {
-  width: 5rem;
+  width: 6rem;
   height: 0.8rem;
   border: 0;
-  background: var(--wall-deep);
+  outline: 2px solid var(--wool);
+  background: var(--ink);
   appearance: none;
 }
 
 meter::-webkit-meter-bar {
   border: 0;
   border-radius: 0;
-  background: var(--wall-deep);
+  background: var(--ink);
 }
 
+/* Gold thread on a spool. */
 meter::-webkit-meter-optimum-value {
-  background: var(--yours);
+  background: repeating-linear-gradient(90deg, var(--gold) 0 4px, #b67c1f 4px 6px);
 }
 
 meter::-moz-meter-bar {
-  background: var(--yours);
+  background: repeating-linear-gradient(90deg, var(--gold) 0 4px, #b67c1f 4px 6px);
 }
 
 /* Always this big, so nothing moves when opinions change. */
 #regard {
-  order: 3;
-  flex: 0 0 11rem;
+  grid-area: regard;
   display: grid;
   align-content: center;
-  height: 2.4rem;
-  margin-left: auto;
-  font-size: 1rem;
-  line-height: 1.15;
+  height: 2.6rem;
+  font: 700 1rem/1.25 var(--plain);
 }
 
-#telling {
-  order: 2;
+#undo {
+  grid-area: undo;
 }
 
-/* Undo stays with the powers when they need a row of their own. */
-#deeds,
 #powers {
+  grid-area: powers;
   display: flex;
   gap: 0.6rem;
 }
 
-#powers small {
-  color: var(--yours);
-  font-size: inherit;
+/* A woven picture with its name and price on wool under it. */
+#powers button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  width: 5.9rem;
+  padding: 0.2rem;
+  border: 2px solid var(--ink);
+  box-shadow: none;
+  font-size: 0.98rem;
+  text-align: left;
 }
 
-#powers [aria-pressed='true'],
+#powers button:hover {
+  background: var(--wool-lit);
+}
+
+:is(#powers, #card-powers) canvas {
+  width: 100%;
+  height: auto;
+}
+
+#powers canvas {
+  grid-column: 1 / -1;
+  margin-bottom: 0.15rem;
+}
+
+:is(#powers, #card-powers) small {
+  font: 800 1.1rem/1 var(--plain);
+  font-variant-numeric: lining-nums;
+  color: var(--accent);
+}
+
+#powers [aria-pressed='true'] {
+  background: var(--gold);
+  box-shadow: 0 0 0 4px var(--gold);
+}
+
 #powers [aria-pressed='true'] small {
-  background: var(--yours);
-  border-color: var(--yours);
-  color: var(--wall-deep);
+  color: var(--ink);
 }
 
 #powers .apt:not(:disabled) {
-  background: var(--wall-deep);
-  border-color: var(--yours);
+  box-shadow: 0 0 0 4px var(--gold);
 }
 
-#undo {
-  border-color: var(--mist);
+/* What it is and what it costs can still be read. */
+#powers button:disabled {
+  background: #a8977f;
+  cursor: default;
 }
 
-#god button:disabled {
-  opacity: 0.45;
+#powers button:disabled canvas {
+  opacity: 0.4;
+}
+
+#powers button:disabled small {
+  color: var(--ink);
+}
+
+:is(#undo, #save, #zoom button, #card-powers button):disabled {
+  --patch: #a8977f;
+  border-color: var(--ink);
   cursor: default;
 }
 
 /* As tall as three headlines, so nothing jumps when there is something to say. */
 #telling {
   position: relative;
-  flex: 1 1 60%;
+  grid-area: telling;
+  align-self: start;
   min-height: 2.7em;
 }
 
 #word {
   line-height: 1.35;
-  color: var(--mist);
 }
 
 /* What just happened. Only on a phone, where the history is below the screen. */
@@ -423,8 +512,19 @@ meter::-moz-meter-bar {
 }
 
 @media (max-width: 820px) {
+  /* Two headlines. What takes more room than that lies over the timeline, so that nothing jumps. */
+  #word:not(:empty) {
+    position: absolute;
+    inset: 0 -0.75rem auto;
+    z-index: 2;
+    min-height: 100%;
+    padding: 0 0.75rem 0.3rem;
+    background: var(--red);
+    line-height: 1.2;
+  }
+
   #telling {
-    min-height: 3.9em;
+    min-height: 2.45em;
   }
 
   #word:empty + #passing:not(:empty) {
@@ -432,10 +532,7 @@ meter::-moz-meter-bar {
     inset: 0;
     display: block;
     padding: 0;
-    border: 0;
-    font: inherit;
-    line-height: 1.3;
-    letter-spacing: 0;
+    font: 700 1.05rem/1.2 var(--plain);
     text-align: left;
   }
 
@@ -445,18 +542,14 @@ meter::-moz-meter-bar {
     text-overflow: ellipsis;
   }
 
-  #passing > span:nth-child(2) {
-    opacity: 0.75;
-  }
-
-  #passing > span:nth-child(3) {
-    opacity: 0.55;
+  /* The latest stands out. The older ones are only quieter, never faint. */
+  #passing > span:not(:first-child) {
+    color: var(--quiet);
   }
 
   #passing b {
     margin-right: 0.5rem;
-    font-weight: 400;
-    color: var(--cork);
+    color: var(--accent);
     font-variant-numeric: lining-nums;
   }
 
@@ -470,8 +563,11 @@ meter::-moz-meter-bar {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: 1.5rem;
-  max-width: 52rem;
+  max-width: 60rem;
   margin: 0 auto;
+  padding: 0.6rem 1rem 0.7rem;
+  border-top: 3px solid var(--gold);
+  background: var(--ink) var(--weave-ink, none) 0 0 / 48px;
 }
 
 #now,
@@ -494,22 +590,23 @@ meter::-moz-meter-bar {
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  padding: 0.6rem 1rem 0.8rem;
-  border: 2px solid var(--cork);
-  background: var(--wall-deep);
+  padding: calc(17px + 0.6rem) 1.1rem 0.9rem;
+  border: 0;
+  background: var(--border, none) 0 0 / 34px 17px repeat-x var(--wool);
 }
 
 #card h2 {
   /* Clear of the button in the corner. */
   padding-right: 2.2rem;
-  font-size: 1.5rem;
-  line-height: 1.1;
+  font-size: 1.45rem;
+  line-height: 1.15;
 }
 
 #card b {
   margin-right: 0.2rem;
-  font-weight: 400;
-  color: var(--cork);
+  font-weight: 800;
+  font-variant-numeric: lining-nums;
+  color: var(--accent);
 }
 
 #card-text {
@@ -529,42 +626,32 @@ meter::-moz-meter-bar {
 #card > div {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.8rem;
   margin-top: auto;
-  padding-top: 0.7rem;
+  padding: 0.9rem 3px 0;
 }
 
 #go-on {
   flex: 1;
+  align-self: center;
   max-width: 18rem;
-  background: var(--cork);
-  color: var(--wall-deep);
-}
-
-#go-on:hover {
-  background: var(--foam);
-  border-color: var(--foam);
-}
-
-#card-story {
-  border-color: var(--mist);
+  padding-block: 0.7rem;
 }
 
 #put-away {
   position: absolute;
-  top: 0;
+  top: 17px;
   right: 0;
   width: 2.75rem;
   height: 2.75rem;
   padding: 0;
-  border: 0;
   font-size: 1.9rem;
   line-height: 1;
 }
 
 #card-powers {
   display: flex;
-  gap: 0.4rem;
+  gap: 0.7rem;
 }
 
 #card-powers:empty {
@@ -572,21 +659,12 @@ meter::-moz-meter-bar {
 }
 
 #card-powers button {
-  padding: 0.1rem 0.5rem;
-  border-color: var(--yours);
-  font-size: 1.15rem;
-  line-height: 1;
-}
-
-#card-powers button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-#card-powers small {
-  display: block;
-  font-size: inherit;
-  color: var(--yours);
+  display: grid;
+  justify-items: center;
+  width: 4.6rem;
+  padding: 0.1rem;
+  font-size: 1rem;
+  line-height: 1.05;
 }
 
 /* Over the lower part of the screen, wherever the page stands. */
@@ -598,15 +676,7 @@ meter::-moz-meter-bar {
   #go-on {
     max-width: none;
     padding-inline: 0.4rem;
-  }
-
-  #card-powers {
-    gap: 0.3rem;
-  }
-
-  #card-powers button {
-    padding-inline: 0.3rem;
-    font-size: 1.1rem;
+    white-space: normal;
   }
 
   #card {
@@ -615,26 +685,26 @@ meter::-moz-meter-bar {
     max-height: 75dvh;
     overflow-y: auto;
     overscroll-behavior: contain;
-    border-width: 2px 0 0;
     padding-inline: 0.85rem;
-    box-shadow: 0 -0.8rem 1.2rem rgba(30, 23, 40, 0.45);
+    box-shadow: 0 -0.8rem 1.2rem rgb(10 12 24 / 0.55);
   }
 
   /* The way on stays in reach, also under a long text. */
   #card > div {
     position: sticky;
-    bottom: -0.8rem;
-    margin-bottom: -0.8rem;
-    padding-bottom: 0.8rem;
-    background: var(--wall-deep);
+    bottom: -0.9rem;
+    margin-bottom: -0.9rem;
+    padding-bottom: 0.9rem;
+    background: var(--wool);
   }
 }
 
 #now {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 0.8rem;
-  height: 2.4rem;
+  height: 2.6rem;
+  font-size: 1.3rem;
   line-height: 1.1;
 }
 
@@ -645,9 +715,11 @@ meter::-moz-meter-bar {
 }
 
 #year {
-  font-size: 2.8rem;
-  font-weight: inherit;
-  min-width: 3.6ch;
+  min-width: 3.1ch;
+  font-size: 2.7rem;
+  font-weight: 800;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--yours);
 }
 
 #trouble {
@@ -656,47 +728,25 @@ meter::-moz-meter-bar {
   color: var(--alarm);
 }
 
+/* 22 stitches tall, each of whole pixels. */
 #timeline {
+  --tall: 66px;
   position: relative;
-  height: 32px;
+  height: var(--tall);
+  margin-block: 0.3rem;
 }
 
-#marks {
+#cloth {
   position: absolute;
-  inset: 11px calc(var(--thumb) / 2);
-  background: var(--wall-deep);
-}
-
-#marks i {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-}
-
-#marks .war {
-  background: var(--madder);
-}
-
-#marks .chapter {
-  width: 2px;
-  top: -5px;
-  bottom: -5px;
-  background: var(--mist);
-}
-
-#marks .act {
-  width: 4px;
-  top: -5px;
-  bottom: -5px;
-  margin-left: -1px;
-  background: var(--yours);
+  left: calc(var(--thumb) / 2);
+  width: calc(100% - var(--thumb));
 }
 
 #scrub {
   position: absolute;
-  inset: 0;
+  inset: -4px 0;
   width: 100%;
-  height: 100%;
+  height: calc(100% + 8px);
   margin: 0;
   background: none;
   appearance: none;
@@ -709,46 +759,49 @@ meter::-moz-meter-bar {
 }
 
 #scrub:focus-visible::-webkit-slider-thumb {
-  outline: 2px solid var(--foam);
+  outline: 3px solid var(--focus);
 }
 
 #scrub:focus-visible::-moz-range-thumb {
-  outline: 2px solid var(--foam);
+  outline: 3px solid var(--focus);
 }
 
 #scrub::-webkit-slider-thumb {
   appearance: none;
   width: var(--thumb);
-  height: 28px;
-  border: 2px solid var(--wall-deep);
-  background: var(--cork);
+  height: calc(var(--tall) + 8px);
+  border: 3px solid var(--ink);
+  /* An edge of wool, so that it is seen on bare thread too. */
+  box-shadow: 0 0 0 2px var(--wool);
+  background: var(--gold);
 }
 
 #scrub::-moz-range-thumb {
   box-sizing: border-box;
   width: var(--thumb);
-  height: 28px;
-  border: 2px solid var(--wall-deep);
+  height: calc(var(--tall) + 8px);
+  border: 3px solid var(--ink);
   border-radius: 0;
-  background: var(--cork);
+  box-shadow: 0 0 0 2px var(--wool);
+  background: var(--gold);
 }
 
 #key {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 0.8rem;
-  padding-left: calc(var(--thumb) / 2);
-  font-size: 0.95rem;
-  line-height: 1.2;
-  color: var(--mist);
+  gap: 0 1rem;
+  margin-top: 0.2rem;
+  font: 700 1rem/1.2 var(--plain);
+  color: var(--quiet);
 }
 
 #key span::before {
   content: '';
   display: inline-block;
-  height: 0.65rem;
+  height: 0.95rem;
   margin-right: 0.4rem;
+  vertical-align: -0.12rem;
 }
 
 #key label {
@@ -758,8 +811,7 @@ meter::-moz-meter-bar {
   min-height: 1.9rem;
   margin-left: auto;
   font: inherit;
-  letter-spacing: 0;
-  color: var(--foam);
+  color: var(--text);
   cursor: pointer;
 }
 
@@ -767,24 +819,26 @@ meter::-moz-meter-bar {
   width: 1.1rem;
   height: 1.1rem;
   margin: 0;
-  accent-color: var(--cork);
+  accent-color: var(--gold);
 }
 
 #key .war::before {
   width: 1rem;
-  background: var(--madder);
+  background: #c2402e;
 }
 
 #key .chapter::before {
-  width: 2px;
-  background: var(--mist);
+  width: 0.9rem;
+  /* A dotted line on wool, as it is on the cloth. */
+  background: repeating-linear-gradient(var(--ink) 0 2px, transparent 2px 4px) center / 2px no-repeat var(--wool);
 }
 
 #controls {
   display: flex;
   align-items: center;
-  gap: 0.6rem 0.9rem;
-  margin-top: 0.4rem;
+  gap: 0.6rem 1.2rem;
+  margin-top: 0.6rem;
+  padding-left: 3px;
 }
 
 #play,
@@ -794,22 +848,19 @@ meter::-moz-meter-bar {
 
 #play {
   min-width: 6rem;
-  background: var(--cork);
-  color: var(--wall-deep);
-}
-
-#play:hover {
-  background: var(--foam);
-  border-color: var(--foam);
+  padding-block: 0.5rem;
+  font-size: 1.25rem;
 }
 
 #speeds {
   display: flex;
+  border: 2px solid var(--wool);
 }
 
 /* As tall as the speeds, whose place it takes in the last year. */
 #read-book {
-  margin-block: 0.36rem;
+  margin-block: 1px;
+  font-size: 1.25rem;
 }
 
 #speeds legend {
@@ -832,30 +883,28 @@ meter::-moz-meter-bar {
 
 #speeds span {
   display: block;
-  padding: 0.4rem 0.5rem;
-  border-bottom: 2px solid transparent;
-  color: var(--mist);
+  padding: 0.6rem 0.8rem;
 }
 
-#speeds label:hover span,
-#speeds :checked + span {
-  color: var(--foam);
+#speeds label:hover span {
+  background: #353c5e;
 }
 
 #speeds :checked + span {
-  border-color: var(--cork);
+  background: var(--wool);
+  color: var(--ink);
 }
 
 #speeds :focus-visible + span {
-  outline: 2px solid var(--foam);
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
 }
 
 #tribes {
   min-width: 0;
   max-width: 100%;
   margin-left: auto;
-  font-size: 1rem;
-  line-height: 1.3;
+  font: 700 1.05rem/1.3 var(--plain);
 }
 
 /* Always one line each, or the page would move when a ruler with a long name comes. */
@@ -863,7 +912,7 @@ meter::-moz-meter-bar {
   display: flex;
   min-width: 0;
   gap: 0.25em;
-  padding-left: 1.2rem;
+  padding-left: 1.35rem;
   position: relative;
   white-space: nowrap;
 }
@@ -871,12 +920,12 @@ meter::-moz-meter-bar {
 #tribes li::before {
   content: '';
   position: absolute;
-  left: 0;
-  top: 0.3rem;
-  width: 0.8rem;
-  height: 0.8rem;
+  left: 2px;
+  top: 0.25rem;
+  width: 0.75rem;
+  height: 0.75rem;
   background: var(--roof);
-  outline: 1px solid var(--mist);
+  outline: 2px solid var(--wool);
 }
 
 #tribes i {
@@ -886,17 +935,18 @@ meter::-moz-meter-bar {
 }
 
 #tribes span {
-  color: var(--mist);
+  color: var(--quiet);
 }
 
 h2 {
-  font-size: 2.1rem;
-  line-height: 1;
+  font-size: 1.9rem;
+  line-height: 1.05;
 }
 
 h3 {
   margin: 0;
-  font: 400 1.6rem/1.1 'Jersey 10', monospace;
+  font-size: 1.4rem;
+  line-height: 1.15;
 }
 
 .tabs {
@@ -907,26 +957,41 @@ h3 {
 
 .tabs button {
   padding: 0.2rem 0;
-  border-width: 0 0 2px;
-  border-color: transparent;
-  color: var(--mist);
+  border-bottom: 4px solid transparent;
+  color: var(--quiet);
   /* All four fit on one line, also with the longest numbers behind them. */
-  font-size: min(1.55rem, 2.2vw);
+  font-size: min(1.35rem, 1.75vw);
   line-height: 1.1;
 }
 
 .tabs button:hover {
-  background: none;
-  color: var(--foam);
+  color: var(--text);
 }
 
 .tabs [aria-pressed='true'] {
-  border-color: var(--cork);
-  color: var(--foam);
+  border-color: var(--gold);
+  color: var(--yours);
 }
 
 .myth {
-  margin: 1rem 0 1.75rem;
+  margin: 1.2rem 0 2.2rem;
+}
+
+.myth h3,
+#book-title {
+  font: 400 2.1rem/1 var(--old);
+}
+
+.tapestry {
+  width: 100%;
+  height: auto;
+  margin-block: 0.6rem;
+}
+
+/* The older ones, so that the mistakes can be found. */
+details .tapestry {
+  width: min(100%, 15rem);
+  margin-block: 0.15rem 0.4rem;
 }
 
 .myth p {
@@ -936,21 +1001,23 @@ h3 {
 
 .myth .truth {
   margin-top: 0.8rem;
-  padding-left: 0.8rem;
-  border-left: 2px solid var(--yours);
-  color: var(--mist);
+  padding: 0.7rem 0.9rem 0.8rem;
+  border: 2px dashed var(--gold);
+  background: var(--red);
+  box-shadow: 0 0 0 4px var(--red);
 }
 
 .myth .truth b {
   display: block;
-  font-weight: 400;
+  font: 700 1.1rem/1.3 var(--plain);
   color: var(--yours);
 }
 
 summary {
   margin-top: 0.5rem;
   padding: 0.4rem 0;
-  color: var(--cork);
+  font-size: 1.1rem;
+  color: var(--accent);
   cursor: pointer;
 }
 
@@ -958,8 +1025,8 @@ summary {
 #reading li.heading {
   display: block;
   margin: 1.6rem 0 0.7rem;
-  font: 1.45rem/1.1 'Jersey 10', monospace;
-  color: var(--cork);
+  font: 700 1.4rem/1.15 var(--plain);
+  color: var(--accent);
 }
 
 /* Only where the map is not beside it. */
@@ -974,12 +1041,11 @@ summary {
 /* What towns ask for. A button, but quiet enough to stand above the news. */
 #reading #asking li {
   display: block;
-  margin: 0.6rem 0 0;
+  margin: 0.8rem 3px 0;
 }
 
 #asking button {
   width: 100%;
-  border-color: var(--yours);
   text-align: left;
   white-space: normal;
 }
@@ -1011,11 +1077,7 @@ summary {
 
 #family small {
   font-size: 1rem;
-  color: var(--mist);
-}
-
-#part {
-  border-color: var(--mist);
+  color: var(--quiet);
 }
 
 #family ul:empty + #part {
@@ -1024,19 +1086,19 @@ summary {
 
 #households div {
   display: grid;
-  gap: 0.4rem;
-  margin-top: 0.3rem;
+  gap: 0.8rem;
+  margin: 0.4rem 3px 0;
 }
 
 #households button {
   overflow: hidden;
-  border-color: var(--mist);
   text-align: left;
   text-overflow: ellipsis;
 }
 
 #households [aria-pressed='true'] {
-  border-color: var(--kin);
+  --patch: #a5ecf5;
+  border-color: var(--ink);
 }
 
 #worlds h3 {
@@ -1045,17 +1107,12 @@ summary {
 
 #keep {
   display: flex;
-  gap: 0.6rem;
-  margin-top: 0.8rem;
+  gap: 1rem;
+  margin: 0.8rem 3px 0;
 }
 
 #keep button {
   min-width: 6rem;
-}
-
-#save:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 
 /* Always there, so the shelf stays still when there is something to say. */
@@ -1068,8 +1125,9 @@ summary {
   width: 100%;
   margin-bottom: 0.8rem;
   padding: 0.4rem 0.6rem;
-  border: 2px solid var(--mist);
-  background: var(--wall-deep);
+  border: 2px solid var(--quiet);
+  background: var(--wool);
+  color: var(--ink);
   font: inherit;
 }
 
@@ -1079,35 +1137,37 @@ summary {
   gap: 0 0.75rem;
   min-height: 3.6rem;
   margin: 0;
-  border-bottom: 2px solid var(--wall-deep);
+  border-bottom: 2px solid #4a5172;
 }
 
 #worlds a {
   padding: 0.4rem 0;
-  color: var(--cork);
+  color: var(--accent);
+  font-family: var(--plain);
+  font-weight: 700;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
 
 #worlds a:is(:hover, [aria-current]) {
-  color: var(--foam);
+  color: var(--text);
 }
 
 #worlds small {
   display: block;
   font-size: 1rem;
   line-height: 1.3;
-  color: var(--mist);
+  color: var(--quiet);
 }
 
 /* Quieter than the world it belongs to, but as easy to hit. */
 #worlds li button {
+  margin-right: 3px;
   padding: 0.4rem 0.6rem;
-  border-color: var(--mist);
 }
 
 .removed p {
-  color: var(--mist);
+  color: var(--quiet);
   overflow-wrap: anywhere;
 }
 
@@ -1115,16 +1175,12 @@ summary {
   grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem;
-  padding: 0.2rem 0 0.8rem;
+  gap: 1rem;
+  padding: 0.2rem 3px 0.8rem;
 }
 
 .ask p {
   flex: 1 0 100%;
-}
-
-#worlds .ask button {
-  border-color: var(--cork);
 }
 
 /* The name and the way out stay put while the story scrolls. */
@@ -1133,13 +1189,13 @@ summary {
   top: 0;
   z-index: 1;
   padding-bottom: 0.5rem;
-  background: var(--wall);
+  background: var(--ink);
 }
 
 /* The line that a headline led to. */
 .here {
-  outline: 0.4rem solid var(--wall-deep);
-  background: var(--wall-deep);
+  outline: 0.4rem solid var(--red);
+  background: var(--red);
 }
 
 h2:focus {
@@ -1151,8 +1207,9 @@ h2:focus {
   max-width: none;
   max-height: calc(100dvh - 3rem);
   padding: 0 1.5rem 2rem;
-  border: 2px solid var(--cork);
-  background: var(--wall);
+  border: solid var(--gold);
+  border-width: 3px 0 0;
+  background: var(--ink);
   color: inherit;
 }
 
@@ -1163,7 +1220,7 @@ h2:focus {
 #book::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgba(30, 23, 40, 0.75);
+  background: rgb(10 12 24 / 0.78);
 }
 
 #book .head {
@@ -1180,7 +1237,7 @@ h2:focus {
 
 /* Apart from the titles of the stories. */
 #pages section > h3 {
-  color: var(--cork);
+  color: var(--accent);
 }
 
 #pages section > p {
@@ -1195,11 +1252,11 @@ h2:focus {
 #book .skipped {
   display: block;
   margin: 0 0 0.8rem 2.6rem;
-  color: var(--mist);
+  color: var(--quiet);
 }
 
 .about {
-  color: var(--mist);
+  color: var(--quiet);
   line-height: 1.35;
 }
 
@@ -1215,14 +1272,17 @@ h2:focus {
 }
 
 :is(#reading, #book) li b {
-  font-weight: 400;
-  color: var(--cork);
-  font-variant-numeric: lining-nums;
+  font: 800 1.05rem/1.45 var(--plain);
+  color: var(--accent);
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 #key .act::before {
-  width: 4px;
-  background: var(--yours);
+  width: 1rem;
+  border: solid var(--ink);
+  border-width: 0 2px;
+  background: var(--gold);
+  outline: 1px solid var(--wool);
 }
 
 .people0 {
@@ -1235,10 +1295,9 @@ h2:focus {
 
 /* A town is written like its sign on the map, with a roof, so that nobody takes it for a person. */
 .town {
-  font-family: 'Jersey 10', monospace;
-  font-size: 1.12em;
+  font-family: var(--plain);
+  font-weight: 700;
   line-height: 1;
-  letter-spacing: 0.02em;
   white-space: nowrap;
 }
 
@@ -1280,8 +1339,11 @@ h2 .town {
 }
 
 .unseen {
-  width: 1px;
   position: absolute;
+  width: 1px;
+  height: 1px;
+  /* Without this, the words can still make the page wider than a phone. */
+  overflow: hidden;
   clip-path: inset(50%);
 }
 
@@ -1291,7 +1353,7 @@ h2 .town {
   float: right;
   margin: 0 0 0.5rem 1rem;
   padding: 0.2rem 0;
-  border-width: 0 0 2px;
+  border-bottom: 3px solid var(--gold);
 }
 
 /* A finger needs more room than the word takes. */
@@ -1302,62 +1364,57 @@ h2 .town {
 }
 
 .close:hover {
-  background: none;
-  border-color: var(--foam);
+  border-color: var(--text);
 }
 
-@container (max-width: 610px) {
-  /* Fills the row beside belief, or the powers would move up into it when nobody has an opinion. */
-  #regard {
-    order: 0;
-    flex: 1 1 8rem;
-    min-width: 0;
-    justify-content: end;
+/* The powers under the island take the whole width. */
+@container (max-width: 780px) {
+  #god {
+    grid-template: 'belief regard undo' auto 'powers powers powers' auto 'telling telling telling' auto / auto minmax(0, 1fr) auto;
+    gap: 0.2rem 0.6rem;
+    margin-block: -4px 0.2rem;
+    padding-inline: 3px;
   }
 
-  #telling {
-    flex-basis: 100%;
+  #regard {
+    height: 2.1rem;
+    font-size: 0.95rem;
+    line-height: 1.1;
+  }
+
+  #undo {
+    padding: 0.1rem 0.6rem;
+    font-size: 1rem;
   }
 
   /* All of them in one row, with what they cost under their names. */
-  #deeds {
-    flex: 1 0 100%;
-    gap: 0.35rem;
-  }
-
   #powers {
-    flex: 1 1 auto;
-    gap: 0.35rem;
+    justify-content: center;
+    gap: 0.3rem;
   }
 
-  #deeds button {
-    flex: 1 1 auto;
-    min-height: 2.75rem;
-    padding: 0.1rem 0.15rem;
-    font-size: clamp(0.85rem, 5cqw, 1.2rem);
-    line-height: 1;
-  }
-
-  #powers small {
+  #powers button {
+    flex: 1 1 0;
     display: block;
-    margin-top: 0.15rem;
+    width: auto;
+    min-width: 0;
+    max-width: 6rem;
+    padding: 2px;
+    font-size: clamp(0.66rem, 3.95cqw, 1.05rem);
+    line-height: 1.1;
+    text-align: center;
   }
 
-  #deeds #undo {
-    flex: 0 0 auto;
-    padding-inline: 0.35rem;
+  #powers :is(span, small) {
+    display: block;
   }
 
-  #god {
-    margin-block: 0.2rem 0.1rem;
-    column-gap: 0.5rem;
-  }
-
-  /* Leaves room beside it for what people think of you. */
   meter {
-    width: 3.5rem;
+    width: 3rem;
   }
+}
 
+@container (max-width: 610px) {
   #controls {
     flex-wrap: wrap;
   }
@@ -1384,12 +1441,31 @@ h2 .town {
     gap: 0.6rem;
   }
 
-  #speeds span {
-    padding-inline: 0.7rem;
+  #speeds {
+    margin-left: auto;
   }
 
   #controls {
-    margin-top: 0;
+    gap: 0.6rem;
+  }
+
+  #timeline {
+    --tall: 44px;
+    margin-block: 0.25rem 0;
+  }
+
+  #controls {
+    margin-top: 0.4rem;
+  }
+
+  #play,
+  #read-book {
+    padding-block: 0.3rem;
+    font-size: 1.15rem;
+  }
+
+  #speeds span {
+    padding: 0.45rem min(0.8rem, 2.9cqw);
   }
 
   /* The ruler and the numbers go below the name, for every tribe in every year. */
@@ -1411,14 +1487,14 @@ h2 .town {
   /* Room for the longest titles, so the buttons below stay still during play. */
   #now {
     align-items: center;
-    height: 2.5rem;
+    height: 2.1rem;
     gap: 0.6rem;
-    font-size: 1.15rem;
-    line-height: 1;
+    font-size: 1.05rem;
+    line-height: 1.02;
   }
 
   #year {
-    font-size: 2.4rem;
+    font-size: 2.2rem;
   }
 
   #age {
@@ -1438,15 +1514,9 @@ h2 .town {
     font-size: 1.05rem;
   }
 
-  #regard {
-    font-size: 0.9rem;
-  }
-}
-
-@container (max-width: 310px) {
-  #regard {
-    flex-basis: 100%;
-    justify-content: start;
+  /* The number says the same. */
+  meter {
+    display: none;
   }
 }
 
@@ -1459,6 +1529,11 @@ h2 .town {
 @media (min-width: 821px) {
   #reading {
     position: relative;
+    padding: calc(34px + 0.4rem) 0.4rem 0 1.3rem;
+    background:
+      var(--border, none) 0 0 / 68px 34px repeat-x,
+      var(--weave-ink, none) 0 0 / 48px,
+      var(--ink);
   }
 
   /* The story scrolls beside the bottle, never pushing it off the screen. */
@@ -1468,9 +1543,9 @@ h2 .town {
     overflow-anchor: none;
     position: sticky;
     top: 0.75rem;
-    max-height: calc(100dvh - 1.5rem);
+    max-height: calc(100dvh - 34px - 1rem);
     overflow-y: auto;
-    padding: 0 0.75rem 2rem 0;
+    padding: 0 0.9rem 2rem 0;
     /* A long story fades out at the bottom, to show that it goes on. */
     mask-image: linear-gradient(to top, transparent, black 2.5rem);
   }
@@ -1486,12 +1561,12 @@ h2 .town {
     justify-content: space-between;
     gap: 0.3rem;
     padding-block: 0.3rem;
-    background: var(--wall);
+    background: var(--ink);
   }
 
   .tabs button {
     min-height: 2.75rem;
-    font-size: min(1.45rem, 5.6vw);
+    font-size: min(1.25rem, 4.7vw);
   }
 
   .tabs .to-map,
@@ -1499,7 +1574,7 @@ h2 .town {
     display: flex;
     align-items: center;
     gap: 0.3rem;
-    color: var(--cork);
+    color: var(--text);
   }
 
   .to-map::before {
@@ -1521,17 +1596,40 @@ h2 .town {
   /* Tall enough that changing what is read never moves the page. */
   #reading {
     min-height: 100dvh;
+    margin-inline: -0.75rem;
+    padding: 0.2rem 0.9rem 2rem;
+    border-top: 3px solid var(--gold);
+    background: var(--ink) var(--weave-ink, none) 0 0 / 48px;
+  }
+
+  #time {
+    margin-inline: -0.75rem;
+    padding-block: 0.15rem 0.5rem;
   }
 
   main {
     grid-template-columns: minmax(0, 1fr);
-    padding-top: 0.4rem;
+    gap: 0;
+    padding-inline: 0.75rem;
+  }
+
+  #stage {
+    padding-block: 0.25rem 0;
+  }
+
+  h1 {
+    padding-block: 0 0.1rem;
+    font-size: 2.2rem;
+  }
+
+  #surprise {
+    padding: 0.1rem 0.7rem;
+    font-size: 1rem;
   }
 
   header {
-    margin-bottom: 0.2rem;
+    margin-bottom: 0;
   }
-
 
   #controls {
     flex-wrap: wrap;
@@ -1550,5 +1648,97 @@ h2 .town {
     max-height: none;
     padding-inline: 0.75rem;
     border: 0;
+  }
+}
+
+/* There is room in the corners beside the bottle, so the island can be bigger. Not with a warning to read. */
+@container (min-width: 780px) {
+  header:not(:has(+ #warning:not([hidden]))) {
+    position: relative;
+    z-index: 1;
+    align-items: start;
+    height: 0;
+    margin: 0;
+  }
+
+  header:not(:has(+ #warning:not([hidden]))) small {
+    display: block;
+    max-width: 8rem;
+    margin: 0.3rem 0 0;
+    white-space: normal;
+  }
+
+  #surprise {
+    margin: 3px;
+  }
+
+  /* Two halves that never change, or the rows would move when a ruler with a long name comes. */
+  #time {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #now {
+    grid-column: 1;
+    font-size: 1.2rem;
+    line-height: 1.05;
+  }
+
+  #age {
+    white-space: normal;
+  }
+
+  /* Beside the year. */
+  #tribes {
+    grid-row: 1;
+    align-self: center;
+    font-size: 0.95rem;
+    line-height: 1.25;
+  }
+
+  #key {
+    grid-column: 2;
+    grid-row: 3;
+    justify-content: end;
+    margin-top: 0.6rem;
+  }
+
+  #key label {
+    margin-left: 0.6rem;
+  }
+}
+
+/* On a low screen the island needs the room more than the cloth does. */
+@media (min-width: 821px) and (max-height: 760px) {
+  #timeline {
+    --tall: 44px;
+  }
+}
+
+/* Whoever asks for more contrast gets plain grounds, and no quiet words. */
+@media (prefers-contrast: more) {
+  :root {
+    --weave-red: none !important;
+    --weave-ink: none !important;
+    --quiet: var(--text);
+  }
+}
+
+/* Without colours of its own, what is picked needs a line around it. */
+@media (forced-colors: active) {
+  :root {
+    --weave-red: none !important;
+    --weave-ink: none !important;
+  }
+
+  /* Here the colour is what they say. */
+  meter,
+  #key span::before,
+  #tribes li::before {
+    forced-color-adjust: none;
+  }
+
+  [aria-pressed='true'],
+  #speeds :checked + span {
+    outline: 3px solid Highlight;
   }
 }

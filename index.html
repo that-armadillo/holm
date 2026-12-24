@@ -28,10 +28,8 @@
         <div id="god">
           <p id="belief"><span>Belief</span> <meter min="0" max="100" aria-label="Belief"></meter> <b></b></p>
           <ul id="regard"></ul>
-          <div id="deeds">
-            <div id="powers" role="group" aria-label="Powers"></div>
-            <button id="undo" type="button">Undo</button>
-          </div>
+          <button id="undo" type="button">Undo</button>
+          <div id="powers" role="group" aria-label="Powers"></div>
           <div id="telling">
             <p id="word" role="status"></p>
             <button id="passing" type="button" aria-label="Read what happened"></button>
@@ -40,7 +38,7 @@
         <div id="time">
           <p id="now"><strong id="year"></strong> <span id="age"></span> <span id="trouble"></span></p>
           <div id="timeline">
-            <div id="marks" aria-hidden="true"></div>
+            <canvas id="cloth" aria-hidden="true"></canvas>
             <input id="scrub" type="range" min="1" value="1" aria-label="Year" />
           </div>
           <div id="controls">

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { longestThread } from '../src/chronicle/tell.ts'
+import { MYTHS, type MythKind } from '../src/data/myths.ts'
 import { RULES, simulate, YEARS } from '../src/sim/simulate.ts'
 import { ART_W, inSea } from '../src/view/bottle.ts'
 import { readActs, readCode, writeActs, writeCode, type Recipe } from '../src/view/acts.ts'
@@ -8,9 +9,12 @@ import { clamp, MAX_ZOOM, project, unproject, WHOLE, zoomAt } from '../src/view/
 import { familyOf, homeOf, householdsOf, livingIn } from '../src/view/family.ts'
 import { askedIn, createHistory, namesOf } from '../src/view/history.ts'
 import { onWay } from '../src/view/life.ts'
+import { BORDER, POWER_WEAVES } from '../src/view/motifs.ts'
 import { People } from '../src/view/people.ts'
 import { leadsTo, loadShelf, shelve, storeShelf } from '../src/view/shelf.ts'
+import { FIGURES, TAPESTRY_H, TAPESTRY_W, weaveMyth } from '../src/view/tapestry.ts'
 import { centre, createTerrain, heights, isLand } from '../src/view/terrain.ts'
+import { BARE, type Cloth, DYES, weaveYears, wovenUpTo } from '../src/view/weave.ts'
 
 const SEEDS = Array.from({ length: 25 }, (_, i) => `seed ${i}`)
 
@@ -432,5 +436,39 @@ describe('looking closer', () => {
     expect(seen(yearOf('settle'))).toContain('pack')
     expect(seen(history.snapshots.find((s) => s.pact)!.year)).toContain('cart')
     expect(seen(1)).toEqual(new Set())
+  })
+})
+
+describe('weaving', () => {
+  /** A letter without a dye would stop the page when it is drawn. */
+  const strange = (cloth: Cloth) => cloth.flat().filter((dye) => dye !== BARE && !(dye in DYES))
+
+  it('has a picture for every figure, and another one each time the story is told', () => {
+    for (const [kind, figures] of Object.entries(MYTHS)) {
+      figures.forEach(({ name }, tribe) => {
+        expect(FIGURES, name).toHaveProperty([name])
+        const versions = [0, 1, 2, 3].map((version) => weaveMyth(kind as MythKind, name, version, tribe))
+        for (const cloth of versions) {
+          expect([cloth.length, ...new Set(cloth.map((row) => row.length))], name).toEqual([TAPESTRY_H, TAPESTRY_W])
+          expect(strange(cloth), name).toEqual([])
+        }
+        expect(new Set(versions.map((cloth) => cloth.map((row) => row.join('')).join('\n'))).size, name).toBe(4)
+      })
+    }
+  })
+
+  it('has pictures that are the same size for all powers, in dyes that exist', () => {
+    for (const rows of Object.values(POWER_WEAVES)) expect([rows.length, ...new Set(rows.map((row) => row.length))]).toEqual([16, 22])
+    for (const rows of [BORDER, ...Object.values(POWER_WEAVES)]) expect(strange(rows.map((row) => [...row]))).toEqual([])
+  })
+
+  it('does not show the years to come on the timeline, only what the god did in them', () => {
+    const years = weaveYears(createHistory('one', readActs('lightning.300.33.9')), 200)
+    expect(strange(years.cloth)).toEqual([])
+    const row = wovenUpTo(years, 100)[10]!
+    const [[from, to]] = years.deeds as [[number, number]]
+    row.forEach((dye, x) => expect(dye === BARE, `column ${x}`).toBe(x > 39 && (x < from || x >= to)))
+    expect(from).toBeGreaterThan(100)
+    expect(wovenUpTo(years, YEARS)).toEqual(years.cloth)
   })
 })

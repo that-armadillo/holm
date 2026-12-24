@@ -215,7 +215,7 @@ From what Jonas said after 80 years on his phone. He has not tried this yet. The
 **The years stop for big news** (`stopsOf` in `history.ts`, "What the years stop for" in `main.ts`)
 - A card says what happened, in full, and the map has a ring around where. It covers the time, which stands still. "Stop for news" turns it off, and then the years slow down for `moments` as before.
 - About 41 stops in a history, 5 or 6 in the first 80 years. Prayers, wars, peace, eruptions, great hunger and sickness and the god's own acts always stop it. `MILESTONES` only do so if nothing else did within 6 years.
-- Small things go by as three headlines under the powers. Years with news go by at less than half speed, except on Fast. A tap leads to that line in the history.
+- Small things go by as headlines under the powers. Years with news go by at less than half speed, except on Fast. A tap leads to that line in the history.
 - The History tab has everything so far, with chapter titles, instead of the last seven lines.
 
 **Prayers** say who asks (`askerOf` in `tell.ts`, a name that only the telling knows), where, and until when. The card has the powers that can answer (`by` in `prayers.ts`). While aiming, gold rings show where they would.
@@ -234,9 +234,28 @@ From what Jonas said after 80 years on his phone. He has not tried this yet. The
 - New towns stop around 300, and by 600 no new myths come, since a story has four versions and the last comes after 300 years.
 - So `YEARS` should only go up together with something new for the later centuries. Raising it does not change the first 500 years.
 
+## Built: the woven look (2026-12-24, branch `claude/inspiring-sagan-92v9c6`)
+Jonas found the page too much like any other app. He picked this from three directions, and asked for it to be easier to read. He has not tried it yet. The rules are the same (version 3), so saved worlds and links stay as they are.
+
+**The idea:** the people of Holm weave their history. The island stays as it was, and everything around it is cloth.
+- **Three grounds, so that things can be told apart.** Red behind the island. Undyed wool with dark letters for whatever can be tapped or must be read quickly. Indigo for time and for stories. Gold is the god: Play, belief, his own acts.
+- Text that means the same thing has another shade on wool than on a dark ground. The first rules in `style.css` set both, so use the variables (`--text`, `--quiet`, `--people0`...) and not colours. All of them have a contrast of at least 5.7 to 1.
+- Alegreya Sans for signs and buttons, Alegreya to read, Jacquard 24 (blackletter) only for the name of the game and of a myth. Never use it for anything that has to be read quickly.
+- A button is a patch with a seam, and the seam is a real border. So it is still there with forced colours or more contrast.
+
+**How the weaving works** (all of it is code, there are no image files)
+- `motifs.ts`: pictures written as text, one letter for each dye. `weave.ts`: cloth, the dyes, and the drawing on a canvas.
+- **The timeline** is one band of cloth (`weaveYears`). War is red with spears, a chapter is a dotted line, an act of the god is gold. Other events get a picture if there is room, in the order of `TOLD`. The years to come are bare thread (`wovenUpTo`).
+- **Every version of a myth has a tapestry** (`weaveMyth` in `tapestry.ts`), as wrong as the story is by then: nobody in it, then the figure, then the wrong way round with a ruler beside, then a hole where the figure was.
+- A new figure in `myths.ts` needs an entry in `FIGURES`, and a new power needs one in `POWER_WEAVES` and `DEED_WEAVES`. A test fails if a figure has none.
+
+**On a phone** there are two headlines under the powers instead of three, or Play would be below the first screen (390 by 664).
+
+**Fixed:** some lines in the history could make the page a little wider than a phone, so that it slid sideways.
+
 ## Working with Jonas
 - He tries everything on his phone, in portrait. Check that size first, touch and scrolling included.
 - Vercel builds a preview for every pull request and puts `main` live. Give him the preview link, and merge when he says so.
 
 ## Next
-The plan for v1, the five features and the book are built. Jonas still has to try `claude/sharp-maxwell-455idf`, the quake, the stranger, the tide, sharing and saving, `alive-and-polish`, `five-features` and the book on his phone. What comes after that is his choice; `PLAN.md` has "Later ideas". If he wants longer histories, begin with what the later centuries are about (see "More than 500 years?").
+The plan for v1, the five features and the book are built. Jonas still has to try the woven look, `claude/sharp-maxwell-455idf`, the quake, the stranger, the tide, sharing and saving, `alive-and-polish`, `five-features` and the book on his phone. What comes after that is his choice; `PLAN.md` has "Later ideas". If he wants longer histories, begin with what the later centuries are about (see "More than 500 years?").
