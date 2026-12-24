@@ -49,6 +49,9 @@ export interface Terrain {
   ground(drought: boolean, scale: number): HTMLCanvasElement
 }
 
+/** The tile drawn at this spot. */
+export const tileOf = (x: number, y: number) => ({ x: Math.floor((x - MAP_X) / TILE_W), y: Math.floor((y - MAP_Y) / TILE_H) })
+
 /** Where the middle of a tile is drawn. */
 export const centre = (tile: { x: number; y: number }) => ({
   x: MAP_X + tile.x * TILE_W + 2,
@@ -203,7 +206,10 @@ export function createTerrain(island: Island, seed: string): Terrain {
   return {
     dry,
     land,
-    fertile: (x, y) => tileAt(island, Math.floor((x - MAP_X) / TILE_W), Math.floor((y - MAP_Y) / TILE_H))?.fertile ?? 0,
+    fertile(x, y) {
+      const tile = tileOf(x, y)
+      return tileAt(island, tile.x, tile.y)?.fertile ?? 0
+    },
     trees: growTrees(island, seed, dry),
     ground(drought, scale) {
       const key = `${drought} ${scale}`

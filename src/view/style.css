@@ -12,6 +12,9 @@
   --madder: #e2695a;
   --alarm: #f59a8c;
   --thumb: 18px;
+  --people0: #f5ab9c;
+  --people1: #c3b8ff;
+  --yours: #ffe27a;
   font: 400 1.125rem/1.5 Alegreya, Georgia, serif;
   color: var(--foam);
   background: var(--wall);
@@ -111,6 +114,8 @@ form input {
 }
 
 main {
+  /* From close by, town buttons reach past the edge of the page. */
+  overflow-x: clip;
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(17rem, 30vw, 22rem);
   gap: clamp(1.25rem, 3vw, 3rem);
@@ -220,6 +225,94 @@ canvas {
   visibility: visible;
 }
 
+#bottle.aiming,
+#bottle.aiming .place {
+  cursor: crosshair;
+}
+
+#god {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  max-width: 50rem;
+  margin: 0.4rem auto 0.3rem;
+}
+
+#belief {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: 'Jersey 10', monospace;
+  font-size: 1.3rem;
+}
+
+#belief b {
+  min-width: 3ch;
+  font-weight: 400;
+  color: var(--yours);
+}
+
+meter {
+  width: 5rem;
+  height: 0.8rem;
+  border: 0;
+  background: var(--wall-deep);
+  appearance: none;
+}
+
+meter::-webkit-meter-bar {
+  border: 0;
+  border-radius: 0;
+  background: var(--wall-deep);
+}
+
+meter::-webkit-meter-optimum-value {
+  background: var(--yours);
+}
+
+meter::-moz-meter-bar {
+  background: var(--yours);
+}
+
+#powers {
+  display: flex;
+  gap: 0.6rem;
+}
+
+#powers small {
+  color: var(--yours);
+  font-size: inherit;
+}
+
+#powers [aria-pressed='true'],
+#powers [aria-pressed='true'] small {
+  background: var(--yours);
+  border-color: var(--yours);
+  color: var(--wall-deep);
+}
+
+#undo {
+  border-color: var(--mist);
+}
+
+#god button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Always two lines tall, so nothing jumps when there is something to say. */
+#word {
+  flex-basis: 100%;
+  height: 2.7em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.35;
+  color: var(--mist);
+}
+
 #time {
   max-width: 50rem;
   margin: 0 auto;
@@ -277,6 +370,14 @@ canvas {
   top: -5px;
   bottom: -5px;
   background: var(--mist);
+}
+
+#marks .act {
+  width: 4px;
+  top: -5px;
+  bottom: -5px;
+  margin-left: -1px;
+  background: var(--yours);
 }
 
 #scrub {
@@ -454,6 +555,36 @@ h2:focus {
   font-weight: 400;
   color: var(--cork);
   font-variant-numeric: lining-nums;
+}
+
+#key .act::before {
+  width: 4px;
+  background: var(--yours);
+}
+
+.people0 {
+  color: var(--people0);
+}
+
+.people1 {
+  color: var(--people1);
+}
+
+#reading .touched b {
+  color: var(--yours);
+}
+
+#reading .touched b::after {
+  content: '';
+  display: block;
+  width: 0.45rem;
+  height: 0.45rem;
+  background: var(--yours);
+}
+
+.unseen {
+  position: absolute;
+  clip-path: inset(50%);
 }
 
 /* Quieter than the buttons that change the world. */

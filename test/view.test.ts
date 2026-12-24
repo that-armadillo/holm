@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { simulate, YEARS } from '../src/sim/simulate.ts'
 import { ART_W, inSea } from '../src/view/bottle.ts'
-import { clamp, MAX_ZOOM, project, WHOLE, zoomAt } from '../src/view/camera.ts'
+import { readActs, writeActs } from '../src/view/acts.ts'
+import { clamp, MAX_ZOOM, project, unproject, WHOLE, zoomAt } from '../src/view/camera.ts'
 import { createHistory } from '../src/view/history.ts'
 import { People } from '../src/view/people.ts'
 import { centre, createTerrain, heights, isLand } from '../src/view/terrain.ts'
@@ -42,6 +43,35 @@ describe('the history on the page', () => {
   })
 })
 
+describe('a story read on its own', () => {
+  it('gives the year of a cause the first time it comes up', () => {
+    for (const seed of SEEDS) {
+      const { places, world } = createHistory(seed)
+      for (const { name, story } of places) {
+        const named = new Set<number>()
+        for (const { event, text, template } of story) {
+          const cause = world.events[event.causes[0]!]
+          if (template.includes('{sin}')) named.add(event.causes[1]!)
+          if (template.includes('{wallcause}')) named.add(world.events[event.causes[1]!]!.causes[0]!)
+          if (!cause || !template.includes('{cause}')) continue
+          const when = event.year === cause.year ? '' : event.year === cause.year + 1 ? 'the year before' : cause.year === 1 ? 'in the first year' : `in ${cause.year}`
+          if (!named.has(cause.id)) expect(text, `${seed}, ${name}, ${event.year}`).toContain(when)
+          named.add(cause.id)
+        }
+      }
+    }
+  })
+})
+
+describe('acts in the address', () => {
+  it('come back as they were, and nonsense is left out', () => {
+    const acts = [{ power: 'rain', year: 38, x: 12, y: 8 }, { power: 'lightning', year: 20, x: 0, y: 27 }] as const
+    expect(readActs(writeActs([...acts]))).toEqual(acts)
+    expect(readActs('rain.9999.1.1_toString.5.1.1_rain.5.1_rain.5.-1.2_rain.5.60.2_')).toEqual([])
+    expect(readActs(null)).toEqual([])
+  })
+})
+
 describe('the picture', () => {
   it('keeps the whole island inside the glass, and every town on land', () => {
     for (const seed of SEEDS) {
@@ -66,6 +96,8 @@ describe('looking closer', () => {
     const after = project(zoomAt(start, 1.5, at.x, at.y), spot.x, spot.y)
     expect(after.x).toBeCloseTo(at.x)
     expect(after.y).toBeCloseTo(at.y)
+    const back = unproject(start, at.x, at.y)
+    expect([back.x, back.y]).toEqual([spot.x, spot.y])
     expect(zoomAt(start, 0.01, at.x, at.y)).toEqual(WHOLE)
     expect(clamp({ x: -500, y: 9000, zoom: 99 }).zoom).toBe(MAX_ZOOM)
   })

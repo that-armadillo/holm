@@ -1,4 +1,5 @@
 import { MATTERS, ORIGINS, PEACE_TERMS, PLAGUES, RELATIONS, WONDERS } from '../data/names.ts'
+import { BARE, BELIEF, POWERS, SOAKED } from '../data/powers.ts'
 import { around, distance, type Tile } from './island.ts'
 import {
   add,
@@ -22,6 +23,7 @@ import {
   townsOf,
   tribeOf,
   type HistoryEvent,
+  type Intervention,
   type Town,
   type Tribe,
   type World,
@@ -62,12 +64,83 @@ export function land(w: World): void {
 
 /* The god */
 
-export function smite(w: World, townNamed: string): void {
-  const town = livingTowns(w).find((t) => t.name.toLowerCase() === townNamed.toLowerCase())
-  if (!town) {
-    const names = livingTowns(w).map((t) => t.name)
-    throw new Error(`There is no town called "${townNamed}" in year ${w.year}. The towns then: ${names.join(', ')}.`)
+export function believe(w: World): void {
+  w.belief = Math.min(BELIEF.most, w.belief + BELIEF.refill)
+}
+
+/** Does what the god asked, if there is belief enough and something there to do it to. */
+export function intervene(w: World, act: Intervention): void {
+  const { cost } = POWERS[act.power]
+  if (w.belief < cost) {
+    w.outcomes.push({ act, event: null, refused: 'belief' })
+    return
   }
+  const wasDry = w.year <= w.weather.until
+  const event = act.power === 'lightning' ? lightning(w, act) : rain(w, act)
+  if (!event) {
+    w.outcomes.push({ act, event: null, refused: 'nothing there' })
+    return
+  }
+  const count = (towns: Town[]) => towns.reduce((sum, t) => sum + t.pop, 0)
+  const towns = livingTowns(w)
+  const seenBy = count(towns.filter((t) => distance(t, act) <= BELIEF.sight)) / Math.max(1, count(towns))
+  const worth = event.type === 'rain' && wasDry ? BELIEF.mercy : 1
+  w.belief = Math.min(BELIEF.most, w.belief - cost + seenBy * BELIEF.seen * worth)
+  w.outcomes.push({ act, event: event.id })
+}
+
+const nearest = <T extends { x: number; y: number }>(items: T[], to: { x: number; y: number }) => strongest(items, (t) => -distance(t, to))
+
+/** Hits the town or the forest closest to where it was aimed. */
+function lightning(w: World, at: Intervention): HistoryEvent | undefined {
+  const { reach } = POWERS.lightning
+  const town = nearest(livingTowns(w), at)
+  if (town && distance(town, at) <= reach) return smite(w, town)
+  const standing = w.island.tiles.filter((t) => t.forest && !w.burnt.some((b) => b.x === t.x && b.y === t.y && w.year - b.year < BARE))
+  const tree = nearest(standing, at)
+  if (!town || !tree || distance(tree, at) > reach) return undefined
+  const event = record(w, 'wildfire', {
+    town,
+    tribe: tribeOf(w, town),
+    key: distance(town, tree) <= BELIEF.sight ? 'near' : 'far',
+    vars: { days: w.rng.int(3, 12, 'fire', w.year, tree.x, tree.y) },
+  })
+  for (const t of standing) if (distance(t, tree) <= 5) w.burnt.push({ x: t.x, y: t.y, year: w.year, event: event.id })
+  return event
+}
+
+/** Saves the fields in a drought and fattens them otherwise. The same clouds twice are a flood. */
+function rain(w: World, at: Intervention): HistoryEvent | undefined {
+  const wet = livingTowns(w)
+    .filter((t) => distance(t, at) <= POWERS.rain.reach)
+    .sort((a, b) => distance(a, at) - distance(b, at))
+  const town = wet[0]
+  if (!town) return undefined
+  const drought = w.year <= w.weather.until ? w.weather.event : null
+  const soaked = wet.filter((t) => w.year - t.rained < SOAKED)
+  const tribe = tribeOf(w, town)
+  const event = record(w, 'rain', {
+    town,
+    tribe,
+    causes: [drought],
+    key: soaked.length > 0 ? 'again' : drought !== null ? 'saved' : 'gift',
+    vars: { places: places(wet) },
+  })
+  for (const t of wet) {
+    if (soaked.includes(t)) {
+      drown(w, t, event)
+      t.rained = w.year
+      continue
+    }
+    t.rained = w.year
+    t.food = Math.max(t.food, t.pop * 0.35)
+    if (drought !== null) t.hunger = t.hunger.filter((e) => e.event !== drought)
+    else t.boomUntil = Math.max(t.boomUntil, w.year + SOAKED - 1)
+  }
+  return event
+}
+
+function smite(w: World, town: Town): HistoryEvent {
   const tribe = tribeOf(w, town)
   const isCapital = tribe.capital === town.id && !town.free
   const struck = town.wonder ? town.wonder.name : isCapital ? 'the hall' : 'the granary'
@@ -80,6 +153,7 @@ export function smite(w: World, townNamed: string): void {
   if (tribe.building?.town === town.id) haltBuilding(w, tribe, event)
   if (isCapital) succeed(w, tribe, event)
   w.unexplained.push(event.id)
+  return event
 }
 
 /* Weather and food */
@@ -107,7 +181,7 @@ export function harvest(w: World): void {
     if (w.year <= town.boomUntil) yieldRate += 0.25
     // Burned, drowned or overrun fields take a few years to recover.
     yieldRate *= 1 - Math.min(0.4, total(town.hunger.filter((e) => e.event !== w.weather.event)) * 0.08)
-    if (w.weather.event !== null) {
+    if (w.weather.event !== null && w.year - town.rained >= SOAKED) {
       yieldRate *= town.river ? 0.66 : 0.48
       add(town.hunger, w.weather.event, 2)
     }
@@ -139,7 +213,7 @@ export function harvest(w: World): void {
       for (const t of towns) add(t.unrest, same.id, EVENTS.famine.effects!.unrest!)
       continue
     }
-    const growth = recent(w, worst, ['boom', 'migrate', 'trade'], 40)
+    const growth = recent(w, worst, ['boom', 'migrate', 'trade', 'rain'], 40)
     const event = record(w, 'famine', {
       town: worst,
       tribe: tribeOf(w, worst),
@@ -155,11 +229,12 @@ export function boom(w: World): void {
   for (const town of livingTowns(w)) {
     if (w.year < 20 || w.year <= town.boomUntil + 50 || w.weather.event !== null) continue
     const silt = recent(w, town, ['flood'], 5)
+    const ash = w.burnt.find((b) => distance(b, town) < 8 && w.year - b.year > 1 && w.year - b.year < 15)
     const peace = w.lastPeace && w.year - w.lastPeace.year < 25 ? w.lastPeace.event : undefined
-    if (!w.rng.chance(silt ? 0.2 : peace !== undefined ? 0.006 : 0.0015, 'boom', w.year, town.x, town.y)) continue
+    if (!w.rng.chance(silt ? 0.2 : ash ? 0.06 : peace !== undefined ? 0.006 : 0.0015, 'boom', w.year, town.x, town.y)) continue
     const years = w.rng.int(4, 8, 'boom length', w.year, town.x, town.y)
     town.boomUntil = w.year + years
-    record(w, 'boom', { town, tribe: tribeOf(w, town), causes: [silt?.id ?? peace], vars: { years } })
+    record(w, 'boom', { town, tribe: tribeOf(w, town), causes: [silt?.id ?? ash?.event ?? peace], vars: { years } })
   }
 }
 
@@ -211,22 +286,27 @@ export function flood(w: World): void {
   if (w.weather.event !== null) return
   for (const town of livingTowns(w)) {
     if (!town.river || w.year - town.founded < 15 || recent(w, town, ['flood'], 60)) continue
-    const felled = w.events.findLast((e) => e.type === 'wonder' && w.year - e.year < 40 && distance(byId(w, e.town!), town) < 14)
-    if (!w.rng.chance(felled ? 0.012 : 0.003, 'flood', w.year, town.x, town.y)) continue
-    const tribe = tribeOf(w, town)
-    const event = record(w, 'flood', {
-      town,
-      tribe,
-      causes: [felled?.id],
-      vars: { dead: kill(town, 0.12), ...(felled && { work: felled.vars.work! }) },
-    })
-    town.food *= 0.2
-    add(town.hunger, event.id, 4)
-    if (town.wonder && w.rng.chance(0.35, 'flood wonder', w.year)) loseWonder(w, town, tribe, event)
-    if (tribe.capital === town.id && w.rng.chance(0.12, 'flood ruler', w.year)) succeed(w, tribe, event)
-    w.unexplained.push(event.id)
+    const felled = w.events.findLast((e) => e.type === 'wonder' && w.year - e.year < BARE && distance(byId(w, e.town!), town) < 14)
+    const burnt = w.burnt.findLast((b) => w.year - b.year < BARE && distance(b, town) < 10)
+    if (!w.rng.chance(felled || burnt ? 0.012 : 0.003, 'flood', w.year, town.x, town.y)) continue
+    drown(w, town, burnt ? eventOf(w, burnt.event) : felled)
     return
   }
+}
+
+function drown(w: World, town: Town, cause?: HistoryEvent): void {
+  const tribe = tribeOf(w, town)
+  const event = record(w, 'flood', {
+    town,
+    tribe,
+    causes: [cause?.id],
+    vars: { dead: kill(town, 0.12), ...(cause?.vars.work !== undefined && { work: cause.vars.work }) },
+  })
+  town.food *= 0.2
+  add(town.hunger, event.id, 4)
+  if (town.wonder && w.rng.chance(0.35, 'flood wonder', w.year)) loseWonder(w, town, tribe, event)
+  if (tribe.capital === town.id && w.rng.chance(0.12, 'flood ruler', w.year)) succeed(w, tribe, event)
+  w.unexplained.push(event.id)
 }
 
 function loseWonder(w: World, town: Town, tribe: Tribe, cause: HistoryEvent, foe?: Tribe): HistoryEvent {
@@ -257,7 +337,7 @@ export function settle(w: World): void {
       if (!site) continue
 
       const ruin = w.towns.findLast((t) => t.gone && t.x === site.x && t.y === site.y)
-      const push = recent(w, from, ['smite', 'famine', 'plague', 'flood', 'raid', 'boom', 'depose', 'peace'], 18) ?? recent(w, from, ['ruler'], 4)
+      const push = recent(w, from, ['smite', 'famine', 'plague', 'flood', 'raid', 'boom', 'depose', 'peace', 'rain'], 18) ?? recent(w, from, ['ruler'], 4)
       const settlers = Math.round(from.pop * 0.25)
       from.pop -= settlers
       const town = addTown(w, site, tribe, ruin?.name ?? townName(w, tribe.style, site), settlers, 0)
@@ -295,7 +375,7 @@ export function leave(w: World): void {
     if (tribe.capital === town.id || w.year <= town.boomUntil) continue
     const blow = recent(w, town, ['famine', 'plague', 'flood', 'smite', 'raid'], 6)
     if (town.pop < 55 && w.year - town.founded > 12) {
-      abandon(w, town, w.events.findLast((e) => e.town === town.id && e.type !== 'migrate')!.id)
+      abandon(w, town, w.events.findLast((e) => e.town === town.id && !['migrate', 'rain', 'wildfire'].includes(e.type))!.id)
       continue
     }
     if (!blow) continue
@@ -360,6 +440,7 @@ function succeed(w: World, tribe: Tribe, cause?: HistoryEvent): void {
     vars: {
       old: old.name,
       reign: w.year - old.since,
+      title: tribe.style.title,
       relation: w.rng.pick(RELATIONS, 'relation', w.year, tribe.id),
       trait: w.rng.pick(tribe.ruler.trait.words, 'trait words', w.year, tribe.id),
     },
@@ -735,7 +816,10 @@ function raid(w: World): void {
         ? first
         : second
   const defender = otherTribe(w, attacker)
-  const [a, b] = w.rng.pick(pairs, 'raid pair', w.year)
+  // A captain who came home goes out again, so readers get to know them.
+  const veteran = attacker.captain && w.year - attacker.captain.year < 20 ? attacker.captain : null
+  const theirs = pairs.filter((pair) => pair.some((t) => t.id === veteran?.home))
+  const [a, b] = w.rng.pick(theirs.length > 0 ? theirs : pairs, 'raid pair', w.year)
   const [from, town] = a.tribe === attacker.id ? [a, b] : [b, a]
   war.raids++
   war.lastRaid = w.year
@@ -747,7 +831,8 @@ function raid(w: World): void {
 
   const hungry = recent(w, from, ['famine'], 3)
   const grievance = heaviest(attacker.grudge) ?? war.event
-  const captain = personName(w, attacker.style, 'captain', w.year)
+  const captain = veteran?.home === from.id ? veteran.name : personName(w, attacker.style, 'captain', w.year)
+  attacker.captain = odds < 0.8 ? null : { name: captain, home: from.id, year: w.year }
   const common = { town, tribe: attacker, foe: defender }
   const base = { captain, from: from.name }
 

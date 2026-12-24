@@ -1,5 +1,6 @@
 import { EVENTS, type EventType } from '../data/events.ts'
 import { NAME_STYLES, TEMPERAMENTS, TRAITS, type NameStyle, type Temperament, type Trait } from '../data/names.ts'
+import { BELIEF, type Power } from '../data/powers.ts'
 import { around, createIsland, distance, type Island, type Tile } from './island.ts'
 import { Rng, type Key } from './rng.ts'
 
@@ -53,6 +54,8 @@ export interface Town {
   unrest: Ledger
   lastFamine: number
   boomUntil: number
+  /** The last year the god sent rain here. */
+  rained: number
   gone: { year: number; event: number } | null
 }
 
@@ -71,14 +74,25 @@ export interface Tribe {
   exile: { name: string; event: number; year: number; host: 'foe' | 'hills' } | null
   /** A foreign child held by this tribe. */
   captive: { name: string; event: number; year: number } | null
+  /** Whoever last led a raid and came home. */
+  captain: { name: string; home: number; year: number } | null
   /** Things this tribe did that its seers may bring up. */
   sins: number[]
 }
 
+/** Something the god did, at the start of a year. The place is a tile. */
 export interface Intervention {
   year: number
-  power: 'smite'
-  town: string
+  power: Power
+  x: number
+  y: number
+}
+
+/** What became of an act: the event it caused, or why nothing happened. */
+export interface Outcome {
+  act: Intervention
+  event: number | null
+  refused?: 'belief' | 'nothing there'
 }
 
 export interface World {
@@ -99,7 +113,15 @@ export interface World {
   lastPlague: number
   /** Events the seers have not yet explained. */
   unexplained: number[]
+  /** Wonders and quarrels that have been used up. */
   usedNames: Set<string>
+  /** What the god has to spend. */
+  belief: number
+  outcomes: Outcome[]
+  /** Forest that lightning burned down. It grows back. */
+  burnt: { x: number; y: number; year: number; event: number }[]
+  /** Every name given to a person or a town, in order. */
+  names: string[]
 }
 
 export const total = (ledger: Ledger): number => ledger.reduce((sum, e) => sum + e.weight, 0)
@@ -159,14 +181,22 @@ export function townName(w: World, style: NameStyle, site: { x: number; y: numbe
   return freshName(w, style.towns, 'town', site.x, site.y)
 }
 
-function freshName(w: World, parts: { starts: string[]; ends: string[] }, ...key: Key[]): string {
-  let name = ''
-  for (let attempt = 0; attempt < 40; attempt++) {
-    name = w.rng.pick(parts.starts, ...key, 'start', attempt) + w.rng.pick(parts.ends, ...key, 'end', attempt)
-    name = name.replace(/(.)\1\1/g, '$1$1')
-    if (!w.usedNames.has(name)) break
-  }
-  w.usedNames.add(name)
+/** How many names back a first letter still sounds taken. */
+const ECHO = 8
+
+/**
+ * A name nobody has had, or else the one that has been free the longest. Names
+ * that start like a recent one are easy to mix up, so those come last. Every
+ * name has its own roll, so using one up does not change who gets the others.
+ */
+function freshName(w: World, names: string[], ...key: Key[]): string {
+  const uses = w.names.filter((n) => names.includes(n))
+  const echoes = new Set(uses.slice(-ECHO).map((n) => n[0]))
+  const lastUse = new Map(names.map((n) => [n, uses.lastIndexOf(n)]))
+  const longestFree = Math.min(...lastUse.values())
+  const score = (n: string) => w.rng.roll(...key, n) + (echoes.has(n[0]) ? 0 : 1)
+  const name = names.filter((n) => lastUse.get(n) === longestFree).reduce((a, b) => (score(b) > score(a) ? b : a))
+  w.names.push(name)
   return name
 }
 
@@ -249,6 +279,7 @@ export function addTown(w: World, site: Tile, tribe: { id: number }, name: strin
     unrest: [],
     lastFamine: -99,
     boomUntil: 0,
+    rained: -99,
     gone: null,
   }
   w.towns.push(town)
@@ -280,6 +311,10 @@ export function createWorld(seed: string): World {
     lastPlague: -99,
     unexplained: [],
     usedNames: new Set(),
+    belief: BELIEF.start,
+    outcomes: [],
+    burnt: [],
+    names: [],
   }
   w.tribes = [makeTribe(w, 0, styleA, temperA), makeTribe(w, 1, styleB, temperB)]
   return w
@@ -300,6 +335,7 @@ function makeTribe(w: World, id: number, style: number, temper: number): Tribe {
     lastWonder: -99,
     exile: null,
     captive: null,
+    captain: null,
     sins: [],
   }
 }

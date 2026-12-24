@@ -1,6 +1,6 @@
-import { tell } from '../chronicle/tell.ts'
+import { consequences, Reader, say, tell, type Entry } from '../chronicle/tell.ts'
 import { simulate } from '../sim/simulate.ts'
-import type { HistoryEvent, World } from '../sim/world.ts'
+import type { HistoryEvent, Intervention, World } from '../sim/world.ts'
 
 export interface TownView {
   id: number
@@ -22,17 +22,16 @@ export interface Snapshot {
   year: number
   /** One per place. A town built on a ruin replaces it. */
   towns: TownView[]
-  tribes: { name: string; ruler: string; capital: number; building: boolean }[]
+  tribes: { name: string; ruler: string; title: string; capital: number; building: boolean }[]
   war: boolean
   /** The two towns that trade, by id. */
   pact: [number, number] | null
   drought: boolean
+  /** What the god has left to spend. */
+  belief: number
 }
 
-export interface Line {
-  event: HistoryEvent
-  text: string
-}
+export type Line = Entry
 
 export interface Place {
   x: number
@@ -48,6 +47,8 @@ export interface History {
   chapters: { title: string; from: number }[]
   lines: Line[]
   places: Place[]
+  /** Events that people trace back to the god. */
+  touched: Set<number>
 }
 
 function snapshot(w: World): Snapshot {
@@ -73,12 +74,14 @@ function snapshot(w: World): Snapshot {
     tribes: w.tribes.map((t) => ({
       name: t.name,
       ruler: t.ruler.name,
+      title: t.style.title.replace(/^an? /, ''),
       capital: t.capital,
       building: t.building !== null,
     })),
     war: w.war !== null,
     pact: w.pact && [...w.pact.towns],
     drought: w.weather.kind === 'drought',
+    belief: w.belief,
   }
 }
 
@@ -88,20 +91,24 @@ function mentions(event: HistoryEvent, town: string): boolean {
   return [from, to, foeTown, capital].includes(town) || (places !== undefined && String(places).split(/, | and /).includes(town))
 }
 
-function placesOf(w: World, lines: Line[]): Place[] {
+function placesOf(w: World, lines: Entry[]): Place[] {
   const places = new Map<string, Place>()
   for (const { x, y, name } of w.towns) places.set(`${x},${y}`, { x, y, name, story: [] })
   for (const place of places.values()) {
     const ids = new Set(w.towns.filter((t) => t.x === place.x && t.y === place.y).map((t) => t.id))
-    place.story = lines.filter(({ event }) => (event.town !== null && ids.has(event.town)) || mentions(event, place.name))
+    // Told anew, since whoever reads only this has not seen what the chronicle just named.
+    const reader = new Reader()
+    place.story = lines
+      .filter(({ event }) => (event.town !== null && ids.has(event.town)) || mentions(event, place.name))
+      .map(({ event, template }) => ({ event, template, text: say(w, event, template, reader) }))
   }
   return [...places.values()]
 }
 
 /** Runs the whole history once and keeps every year, so that any year can be shown at once. */
-export function createHistory(seed: string): History {
+export function createHistory(seed: string, acts: Intervention[] = []): History {
   const snapshots: Snapshot[] = []
-  const world = simulate(seed, [], undefined, (w) => snapshots.push(snapshot(w)))
+  const world = simulate(seed, acts, undefined, (w) => snapshots.push(snapshot(w)))
   const told = tell(world)
   const lines = told.flatMap((chapter) => chapter.entries)
   return {
@@ -110,5 +117,15 @@ export function createHistory(seed: string): History {
     chapters: told.map(({ title, from }) => ({ title, from })),
     lines,
     places: placesOf(world, lines),
+    touched: consequences(world, ...world.outcomes.flatMap(({ event }) => event ?? [])),
   }
+}
+
+/** Every name in the world, and which of the two peoples it belongs to. */
+export function peoplesOf(w: World): Map<string, number> {
+  const found = new Map<string, number>()
+  w.tribes.forEach((tribe, i) => {
+    for (const name of [tribe.name.replace(/^the /, ''), ...tribe.style.people, ...tribe.style.towns]) found.set(name, i)
+  })
+  return found
 }

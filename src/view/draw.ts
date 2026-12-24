@@ -1,10 +1,11 @@
 import type { EventType } from '../data/events.ts'
-import { ART_H, ART_W, inSea, paintGlass, paintStand } from './bottle.ts'
+import { BARE, POWERS } from '../data/powers.ts'
+import { ART_H, ART_W, inSea, paintGlass, paintStand, TILE_H, TILE_W } from './bottle.ts'
 import type { Camera } from './camera.ts'
 import type { History, Snapshot, TownView } from './history.ts'
 import { People, type Spot, type Surroundings, type Thing } from './people.ts'
 import { DRY_LEAVES, FINE, FREE_ROOF, LEAVES, ROOFS, stamp } from './sprites.ts'
-import { centre, createTerrain, type Terrain } from './terrain.ts'
+import { centre, createTerrain, tileOf, type Terrain } from './terrain.ts'
 
 /** How long the marks of an event stay on the ground, in years. */
 const BURNS: Partial<Record<EventType, number>> = { smite: 2, raid: 2, conquest: 2 }
@@ -50,7 +51,7 @@ export class Painter {
   private readonly glass = layer()
   private readonly waves: Spot[] = []
 
-  constructor(private readonly history: History) {
+  constructor(private history: History) {
     paintGlass(this.glass.getContext('2d')!)
     paintStand(this.stand.getContext('2d')!)
     const o = this.opening.getContext('2d')!
@@ -63,6 +64,22 @@ export class Painter {
       const open = [-3, 0, 3, 6].every((d) => [-3, 0, 3].every((e) => !this.terrain.land(spot.x + d, spot.y + e)))
       if (open) this.waves.push(spot)
     }
+  }
+
+  /** The same island with another history. */
+  follow(history: History): void {
+    this.history = history
+    this.people.history = history
+  }
+
+  /** Whether something is going on this year that needs smooth drawing. */
+  stormy(year: number): boolean {
+    return this.skies(year).length > 0
+  }
+
+  /** What the god did this year. */
+  private skies(year: number) {
+    return this.history.world.outcomes.filter(({ act, event }) => event !== null && act.year === year)
   }
 
   /** Draws the fine ground ahead of time, so that the first zoom does not stutter. */
@@ -132,17 +149,67 @@ export class Painter {
       })
     }
     if (close) things.push(...this.people.at(now, around, seconds))
+    const burnt = new Map(this.history.world.burnt.filter((b) => b.year <= now.year).map((b) => [`${b.x},${b.y}`, b.year]))
     const leaves = now.drought ? DRY_LEAVES : LEAVES
     for (const { x, y, kind } of terrain.trees) {
       const cleared = now.towns.some((town) => {
         const middle = centre(town)
         return Math.hypot((x - middle.x) / 1.15, (y - 1 - middle.y) / 0.85) < reachOf(town) + 4
       })
-      if (!cleared) things.push({ x, y, picture: kind, colours: leaves[kind] })
+      if (cleared) continue
+      const tile = tileOf(x, y)
+      const fire = burnt.get(`${tile.x},${tile.y}`)
+      // One by one, the trees come back.
+      const back = 12 + ((x * 7 + y * 13) % (BARE - 12))
+      if (fire === undefined || now.year - fire >= back) things.push({ x, y, picture: kind, colours: leaves[kind] })
+      else if (now.year - fire < 2) things.push({ x, y, picture: (tick + x) % 2 ? 'fire' : 'fire2' })
+      else if (now.year - fire < 12) things.push({ x, y, picture: 'charred' })
     }
     // Things further down the picture stand in front.
     for (const { picture, x, y, colours, flip } of things.sort((a, b) => a.y - b.y)) stamp(c, picture, x, y, colours, flip, scale)
     for (const town of now.towns) if (town.walls && town.goneSince === null) this.wall(town, 'front')
+    for (const { act, event } of this.skies(now.year)) {
+      if (act.power === 'rain') this.rain(centre(act), seconds)
+      // Where it struck, not where it was aimed.
+      else if (tick % 5 < 2) this.bolt(centre(this.struck(event!) ?? act))
+    }
+  }
+
+  private struck(event: number): Spot | undefined {
+    const { events, towns, burnt } = this.history.world
+    return events[event]!.type === 'smite' ? towns[events[event]!.town!] : burnt.find((b) => b.event === event)
+  }
+
+  private rain(middle: Spot, seconds: number): void {
+    const { c, scale } = this
+    // Distances on the map count rows as taller than they are drawn.
+    const wide = POWERS.rain.reach * TILE_W
+    const tall = (POWERS.rain.reach / 1.6) * TILE_H
+    c.fillStyle = 'rgba(38, 42, 66, 0.22)'
+    for (let y = -tall; y <= tall; y++) {
+      const half = Math.round(wide * Math.sqrt(1 - (y / tall) ** 2))
+      c.fillRect((middle.x - half) * scale, Math.round(middle.y + y) * scale, half * 2 * scale, scale)
+    }
+    c.fillStyle = 'rgba(196, 228, 240, 0.8)'
+    for (let i = 0; i < 150; i++) {
+      const x = ((i * 0.618034) % 1) * 2 - 1
+      const half = tall * Math.sqrt(1 - x * x)
+      const fallen = (i * 0.754878 + seconds * 1.4) % 1
+      c.fillRect(Math.round((middle.x + x * wide) * scale), Math.round((middle.y - half + fallen * half * 2) * scale), 1, 4 * scale)
+    }
+  }
+
+  private bolt({ x, y }: Spot): void {
+    const { c, scale } = this
+    let at = x
+    for (let up = 0; up < y; up++) {
+      const lean = Math.floor(up / 9) % 2 ? 1 : -1
+      if (up % 9 > 2) at += lean
+      c.fillStyle = '#ffe27a'
+      c.fillRect((at - 1) * scale, (y - up) * scale, 3 * scale, scale)
+      c.fillStyle = '#ffffff'
+      c.fillRect(at * scale, (y - up) * scale, scale, scale)
+    }
   }
 
   private buildings(town: TownView, now: Snapshot, fire: number | null, graves: boolean): Thing[] {
