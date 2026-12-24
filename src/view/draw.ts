@@ -6,7 +6,7 @@ import { distance, type Island } from '../sim/island.ts'
 import type { History, Snapshot, TownView } from './history.ts'
 import { clouds, gulls, roadsIn, skiff, smoke } from './life.ts'
 import { People, type Spot, type Surroundings, type Thing } from './people.ts'
-import { DRY_LEAVES, FINE, FREE_ROOF, LEAVES, ROOFS, stamp } from './sprites.ts'
+import { DRY_LEAVES, FINE, FREE_ROOF, KIN_ROOF, LEAVES, ROOFS, stamp } from './sprites.ts'
 import { centre, createTerrain, tileOf, type Terrain } from './terrain.ts'
 
 /** How long the marks of an event stay on the ground, in years. */
@@ -15,6 +15,8 @@ const DROWNS: Partial<Record<EventType, number>> = { flood: 2 }
 const MOURNS: Partial<Record<EventType, number>> = { plague: 5, quake: 3 }
 /** For how many years the ground stays open after a quake. */
 const CRACKED = 12
+/** For how many years the mountain can be seen to burn. */
+const ERUPTS = 2
 /** For how many seconds the picture shakes. */
 const SHAKES = 1.4
 
@@ -59,6 +61,8 @@ export class Painter {
   private c = this.far.getContext('2d')!
   /** Pixels drawn for each art pixel. */
   private scale = 1
+  /** Where the family that is followed lives, by town id. */
+  homes: ReadonlySet<number> = new Set()
   private readonly opening = layer()
   private readonly stand = layer()
   private readonly glass = layer()
@@ -88,7 +92,11 @@ export class Painter {
 
   /** Whether something is going on this year that needs smooth drawing. */
   stormy(year: number): boolean {
-    return this.skies(year).length > 0 || this.shift !== 0
+    return this.skies(year).length > 0 || this.shift !== 0 || this.erupting(year)
+  }
+
+  private erupting(year: number): boolean {
+    return this.history.world.events.some((e) => e.type === 'eruption' && e.year <= year && year - e.year < ERUPTS)
   }
 
   /** What the god did this year. */
@@ -161,6 +169,7 @@ export class Painter {
     const happened = (kinds: Partial<Record<EventType, number>>, town: TownView) =>
       this.history.world.events.some((e) => e.town === town.id && e.year <= now.year && now.year - e.year < (kinds[e.type] ?? 0))
 
+    if (now.island.crater) this.crater(centre(now.island.crater), this.erupting(now.year), tick)
     this.roads(now)
 
     const things: Thing[] = []
@@ -212,12 +221,48 @@ export class Painter {
     for (const { picture, x, y, colours, flip } of things.sort((a, b) => a.y - b.y)) stamp(c, picture, x, y, colours, flip, scale)
     for (const town of now.towns) if (town.walls && town.goneSince === null) this.wall(town, 'front')
     smoke(c, hearths, seconds, scale)
+    if (now.island.crater) this.plume(centre(now.island.crater), this.erupting(now.year), seconds)
+    // Over the roofs, so that they can be found from afar.
+    for (const { x, y, colours } of things) if (colours === KIN_ROOF) stamp(c, tick % 2 ? 'flag' : 'flag2', x + 3, y - 4, {}, false, scale)
     if (!now.drought) clouds(c, seconds, scale)
     for (const { picture, x, y } of gulls(seconds)) stamp(c, picture, x, y, {}, false, scale)
     for (const { act, event } of this.skies(now.year)) {
       if (act.power === 'rain') this.rain(centre(act), seconds)
       // Where it struck, not where it was aimed.
       else if (act.power === 'lightning' && tick % 5 < 2) this.bolt(centre(this.struck(event!) ?? act))
+    }
+  }
+
+  /** The mouth of the volcano. */
+  private crater({ x, y }: Spot, erupting: boolean, tick: number): void {
+    const { c, scale } = this
+    const glow = erupting ? ['#e8622c', '#ffe27a'] : ['#7d3a34', '#b8502e']
+    for (const [wide, tall, colour] of [[8, 5, '#6b6470'], [7, 4, '#4a3f4c'], [5, 2.5, glow[0]!], [2.5, 1.2, glow[(tick >> 1) % 2]!]] as const) {
+      c.fillStyle = colour
+      for (let dy = -tall * scale; dy <= tall * scale; dy++) {
+        const half = Math.round(wide * scale * Math.sqrt(Math.max(0, 1 - (dy / (tall * scale)) ** 2)))
+        c.fillRect(x * scale - half, Math.round(y * scale + dy), half * 2, 1)
+      }
+    }
+  }
+
+  /** What comes out of it: a thread of smoke, or everything. */
+  private plume({ x, y }: Spot, erupting: boolean, seconds: number): void {
+    const { c, scale } = this
+    const puffs = erupting ? 46 : 7
+    for (let i = 0; i < puffs; i++) {
+      const risen = (seconds / (erupting ? 4 : 9) + i / puffs) % 1
+      const size = Math.round((erupting ? 3 + risen * 11 : 1 + risen * 4) * scale)
+      const aside = Math.sin(i * 2.4) * risen * (erupting ? 26 : 4) + risen * risen * 14
+      c.fillStyle = erupting ? `rgba(58, 48, 62, ${0.75 * (1 - risen)})` : `rgba(226, 220, 222, ${0.5 * (1 - risen)})`
+      c.fillRect(Math.round((x + aside) * scale) - (size >> 1), Math.round((y - risen * (erupting ? 62 : 30)) * scale) - (size >> 1), size, size)
+    }
+    if (!erupting) return
+    for (let i = 0; i < 26; i++) {
+      const flown = (seconds / 1.8 + i * 0.618034) % 1
+      const reach = Math.sin(i * 1.7) * 34
+      c.fillStyle = i % 3 ? '#e8622c' : '#ffe27a'
+      c.fillRect(Math.round((x + reach * flown) * scale), Math.round((y - 60 * flown * (1 - flown) + 14 * flown) * scale), scale, scale)
     }
   }
 
@@ -351,6 +396,8 @@ export class Painter {
     const wanted = housesIn(town)
     // In the smallest towns there are only two houses.
     const holy = temple?.town === town.id ? Math.min(2, wanted - 1) : -1
+    // The last house in the smallest towns, and the same one in all others.
+    const kin = this.homes.has(town.id) ? Math.min(3, wanted - 1) : -1
     const free = spots(town, 0, 60, 3.9).filter(
       ({ x, y }, i) => i === 0 || [[-2, 0], [2, 0], [0, -2]].every(([dx, dy]) => this.onLand(x + dx!, y + dy!)),
     )
@@ -359,7 +406,7 @@ export class Painter {
       if (i === 1 && town.wonder) return { x, y: y + 1, picture: 'wonder' }
       if (i === 1 && isCapital && now.tribes[town.tribe]!.building) return { x, y: y + 1, picture: 'scaffold' }
       if (i === holy) return { x, y: y + 1, picture: temple!.faith === 'worship' ? 'temple' : 'dolmen' }
-      return { x, y: y + 1, picture: i % 3 === 2 ? 'hut' : 'house', colours }
+      return { x, y: y + 1, picture: i % 3 === 2 ? 'hut' : 'house', colours: i === kin ? KIN_ROOF : colours }
     })
     if (fire !== null) {
       things.push(

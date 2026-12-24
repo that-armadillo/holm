@@ -165,9 +165,41 @@ Jonas has not tried this yet.
 - Nothing under the bottle may change height from year to year, or the page moves during play. Checked for all 500 years of three worlds, from 320 to 1920 pixels wide. That is why a tribe's line never wraps.
 - `Painter.prepare` draws one ground at a time, so a world with many tides does not freeze the page.
 
+## Built: five features (2026-12-24, branch `five-features`)
+Jonas has not tried this yet. He picked these five from a list of suggestions.
+
+**Rules version 3.** Most islands are different from version 2, so saved worlds and old links open with the warning.
+
+**Kinds of island** (`PLANS` in `island.ts`)
+- About 31% round (made as before), 21% long, 24% a chain, 24% a volcano. The seed decides. Seeds to look at: `holm` round, `two` long, `one` chain, `three` volcano.
+- On a chain everybody has boats: the sea makes towns seem 1.4 times as far apart instead of 2.5 (`FERRIED`). Meeting, settling, moving, trading and raiding across water have their own wording (keys with `oversea`).
+- `erupt` in `rules.ts`: the volcano wakes at most every 70 years. Ash kills in towns within 12 tiles and burns the woods within 7, which later gives floods and fat years like any burned wood. Nobody founds a town within 7 tiles of the crater.
+
+**Prayers** (`src/data/prayers.ts` for the words, `src/sim/prayers.ts` for the rules)
+- A town asks for rain in a drought (8 years to answer), for revenge after a raid (15) or for a sign after a blow or a death (15). One at a time for each tribe.
+- An answer gives 12 belief and makes the tribe like the god. A tribe that was heard asks again after 8 years, one that was not after 25, and the wording remembers which it was.
+- Silence is only held against a god the tribe already has a story about. It then starts the new myth kind `silence`. On an island left alone, prayers change nothing.
+- On the page: the town's tag says what it asks for, the list is above the news, and the town's story has the whole prayer and how many were answered.
+
+**One family** (`src/data/family.ts` for the words, `src/view/family.ts`)
+- Open a town and pick one of three households. The simulation has no single people, so this reads its events and works out who of the family they hit, by the real share of the dead. It never changes the history.
+- About four in five families last until year 500 if nobody interferes.
+- `kin` in the address says who is followed, so links and the shelf keep it. It is not part of what makes two worlds the same.
+- Their house and flag are blue on the island. On a phone the headline tells of their deaths and moves first.
+
+**Hidden future:** the timeline shows wars and chapters up to the furthest year seen (`reached`). An act or Undo hides what comes after it again. What the god did is always shown.
+
+**Slower for big moments** (`moments` in `history.ts`, `advance` in `main.ts`)
+- When a war, an eruption or a disaster by the god begins, or when hunger or sickness kills a tenth of everyone, two years pass at 1.25 a second.
+- That is about 12 times in a history. Fast takes about 50 seconds instead of 31.
+
+**Fixed:** on phones about 390 wide, the seed field no longer leaves "Grow island" alone on a third row.
+
+**Testing:** timing in the browser pane is only right while the pane is on screen. Hidden, it runs at 3 frames a second.
+
 ## Working with Jonas
 - He tries everything on his phone, in portrait. Check that size first, touch and scrolling included.
 - Vercel builds a preview for every pull request and puts `main` live. Give him the preview link, and merge when he says so.
 
 ## Next
-Step 3 is complete, and with it the plan for v1. Jonas still has to try the quake, the stranger, the tide, sharing and saving, and the branch `alive-and-polish` on his phone. What comes after that is his choice; `PLAN.md` has "Later ideas".
+The plan for v1 and the five features above are built. Jonas still has to try the quake, the stranger, the tide, sharing and saving, `alive-and-polish` and `five-features` on his phone. What comes after that is his choice; `PLAN.md` has "Later ideas".

@@ -68,13 +68,22 @@
           <div class="tabs" role="group" aria-label="What to read">
             <button id="see-lately" type="button">Lately</button>
             <button id="see-myths" type="button">Myths</button>
+            <button id="see-family" type="button">Family</button>
             <button id="see-worlds" type="button">Worlds</button>
           </div>
           <div id="news">
             <p class="about">Pick a town or a ruin to read its story. Zoom in to watch the people.</p>
+            <ul id="asking" aria-label="What towns ask of you"></ul>
             <ol></ol>
           </div>
           <div id="myths" hidden></div>
+          <div id="family" hidden>
+            <h3></h3>
+            <p class="about"></p>
+            <ul></ul>
+            <button id="part" type="button">Stop following</button>
+            <ol></ol>
+          </div>
           <div id="worlds" hidden>
             <p class="about">Send this world to a friend, with everything done to it. Or save it, to come back to in this browser.</p>
             <div id="keep">
@@ -93,6 +102,10 @@
             <button id="close" type="button">Close</button>
             <h2 tabindex="-1"></h2>
             <p class="about"></p>
+          </div>
+          <div id="households" role="group" aria-label="Follow a family">
+            <p class="about">Follow a family:</p>
+            <div></div>
           </div>
           <ol></ol>
         </div>

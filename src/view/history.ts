@@ -1,9 +1,10 @@
 import { consequences, Reader, say, tell, type Entry } from '../chronicle/tell.ts'
+import type { EventType } from '../data/events.ts'
 import type { MythKind } from '../data/myths.ts'
 import { figureOf, stanceOf, type Stance } from '../sim/faith.ts'
 import { simulate } from '../sim/simulate.ts'
 import type { Island } from '../sim/island.ts'
-import type { HistoryEvent, Intervention, World } from '../sim/world.ts'
+import type { HistoryEvent, Intervention, Prayer, World } from '../sim/world.ts'
 
 export interface TownView {
   id: number
@@ -74,7 +75,26 @@ export interface History {
   myths: MythView[]
   /** Events that people trace back to the god. */
   touched: Set<number>
+  /** The years in which a war or a disaster begins. */
+  moments: Set<number>
 }
+
+/** What nobody should miss while the years go by. */
+const MOMENTS: ReadonlySet<EventType> = new Set<EventType>(['feud', 'eruption', 'smite', 'quake', 'surge'])
+/** Hunger and sickness come often, so they only count when this share of everyone dies. */
+const GREAT = 0.1
+
+function momentsOf(w: World, snapshots: Snapshot[]): Set<number> {
+  const great = (e: HistoryEvent) => {
+    if (e.type !== 'plague' && e.type !== 'famine') return false
+    const people = snapshots[e.year - 2]!.towns.reduce((sum, t) => sum + t.pop, 0)
+    return Number(e.vars.dead) >= people * GREAT
+  }
+  return new Set(w.events.filter((e) => MOMENTS.has(e.type) || great(e)).map((e) => e.year))
+}
+
+/** What towns are asking for at the end of this year. */
+export const askedIn = (w: World, year: number): Prayer[] => w.prayers.filter((p) => p.year <= year && (p.ended?.year ?? p.until) > year)
 
 function snapshot(w: World): Snapshot {
   const towns = new Map<string, TownView>()
@@ -156,6 +176,7 @@ export function createHistory(seed: string, acts: Intervention[] = []): History 
     places: placesOf(world, lines),
     myths: mythsOf(world, lines),
     touched: consequences(world, ...world.outcomes.flatMap(({ event }) => event ?? [])),
+    moments: momentsOf(world, snapshots),
   }
 }
 

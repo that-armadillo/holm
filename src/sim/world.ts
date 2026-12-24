@@ -2,6 +2,7 @@ import { EVENTS, type EventType } from '../data/events.ts'
 import { NAME_STYLES, TEMPERAMENTS, TRAITS, type NameStyle, type Temperament, type Trait } from '../data/names.ts'
 import type { MythKind } from '../data/myths.ts'
 import { BELIEF, type Power } from '../data/powers.ts'
+import type { PrayerKind } from '../data/prayers.ts'
 import { around, createIsland, distance, type Island, type Tile } from './island.ts'
 import { Rng, type Key } from './rng.ts'
 
@@ -106,6 +107,19 @@ export interface Tribe {
   sins: number[]
 }
 
+/** Something a town asked the god for. A tribe asks for one thing at a time. */
+export interface Prayer {
+  town: number
+  tribe: number
+  kind: PrayerKind
+  event: number
+  year: number
+  /** The last year in which it can be answered. */
+  until: number
+  /** Dropped if the town is gone or lost, or got something it had not meant. */
+  ended: { year: number; how: 'heard' | 'unheard' | 'dropped' } | null
+}
+
 /** Something the god did, at the start of a year. The place is a tile. */
 export interface Intervention {
   year: number
@@ -144,7 +158,8 @@ export interface World {
   /** What the god has to spend. */
   belief: number
   outcomes: Outcome[]
-  /** Forest that lightning burned down. It grows back. */
+  prayers: Prayer[]
+  /** Forest that lightning or the mountain burned down. It grows back. */
   burnt: { x: number; y: number; year: number; event: number }[]
   /** Land that used to be sea. */
   raised: { x: number; y: number; event: number }[]
@@ -351,6 +366,7 @@ export function createWorld(seed: string): World {
     usedNames: new Set(),
     belief: BELIEF.start,
     outcomes: [],
+    prayers: [],
     burnt: [],
     raised: [],
     names: [],

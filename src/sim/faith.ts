@@ -45,7 +45,7 @@ export const devotion = (tribe: Tribe): number => (tribe.temple && !tribe.defian
 const nearHome = (w: World, tribe: Tribe) => livingTowns(w).filter((t) => t.tribe === tribe.id)
 
 /** Whether an act reached one of this tribe's towns, for good or ill. */
-function hit(w: World, event: HistoryEvent, tribe: Tribe): boolean {
+export function hit(w: World, event: HistoryEvent, tribe: Tribe): boolean {
   if (event.type === 'rain') return nearHome(w, tribe).some((t) => t.rained === w.year)
   // Also a town that did not survive it.
   if (event.type === 'quake') return w.towns.some((t) => t.tribe === tribe.id && t.shaken === w.year)
@@ -88,25 +88,30 @@ export function witness(w: World, event: HistoryEvent, at: { x: number; y: numbe
       tribe.defiant = false
       record(w, 'humbled', { town: capitalOf(w, tribe), tribe, causes: [event.id] })
     }
-    const known = tribe.myths.find((m) => m.kind === kind)
-    if (known) {
-      known.acts.push(event.id)
-      if (known.told.length >= 2 && !known.again) {
-        known.again = true
-        tell(w, tribe, known, event, 'again')
-      }
-      continue
-    }
-    tribe.myths.push({
-      kind,
-      figure: (w.rng.int(0, 1, 'figure', kind) + tribe.id) % 2,
-      acts: [event.id],
-      told: [],
-      again: false,
-      // The one struck by lightning is the one in the story, not the successor.
-      hero: String(event.tribe === tribe.id ? event.vars.ruler : tribe.ruler.name),
-    })
+    startStory(w, tribe, kind, event)
   }
+}
+
+/** Starts a story, or feeds the one that this tribe already has about such things. */
+export function startStory(w: World, tribe: Tribe, kind: MythKind, event: HistoryEvent): void {
+  const known = tribe.myths.find((m) => m.kind === kind)
+  if (known) {
+    known.acts.push(event.id)
+    if (known.told.length >= 2 && !known.again) {
+      known.again = true
+      tell(w, tribe, known, event, 'again')
+    }
+    return
+  }
+  tribe.myths.push({
+    kind,
+    figure: (w.rng.int(0, 1, 'figure', kind) + tribe.id) % 2,
+    acts: [event.id],
+    told: [],
+    again: false,
+    // The one struck by lightning is the one in the story, not the successor.
+    hero: String(event.tribe === tribe.id ? event.vars.ruler : tribe.ruler.name),
+  })
 }
 
 export const figureOf = (myth: Myth) => MYTHS[myth.kind][myth.figure]!
