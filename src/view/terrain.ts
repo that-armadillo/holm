@@ -45,6 +45,8 @@ export interface Terrain {
   fertile(x: number, y: number): number
   /** Sorted from back to front. */
   trees: Tree[]
+  /** Where the open sea has waves, well away from the shore. */
+  waves: { x: number; y: number }[]
   /** The bare ground. Drawn when first asked for. */
   ground(drought: boolean, scale: number): HTMLCanvasElement
 }
@@ -132,6 +134,13 @@ function growTrees(island: Island, seed: string, dry: Terrain['dry']): Tree[] {
   return trees.sort((a, b) => a.y - b.y)
 }
 
+function openSea(seed: string, land: Terrain['land']): Terrain['waves'] {
+  const rng = new Rng(seed)
+  return Array.from({ length: 160 }, (_, i) => ({ x: rng.int(0, ART_W - 1, 'wave x', i), y: rng.int(0, ART_H - 1, 'wave y', i) })).filter(({ x, y }) =>
+    [-3, 0, 3, 6].every((d) => [-3, 0, 3].every((e) => !land(x + d, y + e))),
+  )
+}
+
 /** `scale` is how many pixels to draw for each art pixel. */
 function paint(height: Float32Array, rivers: Set<number>, land: Band[], scale: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
@@ -211,6 +220,7 @@ export function createTerrain(island: Island, seed: string): Terrain {
       return tileAt(island, tile.x, tile.y)?.fertile ?? 0
     },
     trees: growTrees(island, seed, dry),
+    waves: openSea(seed, land),
     ground(drought, scale) {
       const key = `${drought} ${scale}`
       const drawn = grounds.get(key) ?? paint(height, rivers, drought ? DRY_LAND : LAND, scale)

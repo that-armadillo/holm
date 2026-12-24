@@ -22,10 +22,11 @@ export interface Figure {
 /**
  * rain, flood and fire fell on the tribe itself, woods on nobody. justice is a
  * disaster that hit the other tribe, envy a kindness that went to the other tribe.
- * quake is for everyone who felt the ground move. idea, faith and sickness are
+ * quake is for everyone who felt the ground move. shore is for land that came out
+ * of the sea, and sea for land that went into it. idea, faith and sickness are
  * what a stranger brought, and only the tribe that opened the door tells those.
  */
-export type MythKind = 'rain' | 'flood' | 'fire' | 'woods' | 'justice' | 'envy' | 'quake' | 'idea' | 'faith' | 'sickness'
+export type MythKind = 'rain' | 'flood' | 'fire' | 'woods' | 'justice' | 'envy' | 'quake' | 'shore' | 'sea' | 'idea' | 'faith' | 'sickness'
 
 export const MYTHS: Record<MythKind, [Figure, Figure]> = {
   rain: [
@@ -182,6 +183,50 @@ export const MYTHS: Record<MythKind, [Figure, Figure]> = {
       again: 'The ground shook once more near {place}. The Bull Below had its itch again, said {tribe}, and they wanted to know who had forgotten the hay.',
     },
   ],
+  shore: [
+    {
+      name: 'the Thirsty Giant',
+      told: [
+        'The sea had gone back a few hundred steps at {place} in {when}. In {town} it had gone over the horizon by now, and {hero} had walked out after it and come home with a whale.',
+        'Somebody had drunk it, said {tribe}. He had been walking since the start of the world, and in {when} he had knelt down by {place} and had a drink. They called him the Thirsty Giant. The two hollows were his knees.',
+        'The Thirsty Giant had drunk at {wrong}, in the version told now, to win a bet for {hero}. {foe} had put salt in the water to spoil it. That was why the sea was salt, and whose fault it was.',
+        'Nobody in {town} finished a cup. The last of it was poured on the ground, and a guest who forgot was stared at. It had been {age} years, and the ground was doing well out of it.',
+      ],
+      again: 'The sea went out once more, and new land lay there and steamed. The Thirsty Giant was back, said {tribe}, and somebody rolled out a barrel, to be friendly.',
+    },
+    {
+      name: 'the Tidy Aunt',
+      told: [
+        'What the sea had left behind in {when} was mud. In {town} they now said that it had been grass from the first morning, with a cow on it.',
+        'There was an aunt, said {tribe}, who could not bear to see things lying about. In {when} she had come to {place}, folded up a piece of the sea and put it away. They called her the Tidy Aunt, and swept the floor before they told it.',
+        'The Tidy Aunt had come to {wrong} because {hero} had asked for more room, politely and in a clean shirt. She had looked in on {foe} as well. She had not stayed.',
+        'Before the spring sowing everyone in {town} folded a blanket, put it in a chest, and took it out again. It had been {age} years, and nobody knew what it did. The blankets were beautifully flat.',
+      ],
+      again: 'There was land again where there had been water. The Tidy Aunt had found another corner, said {tribe}, and all of {town} washed behind the ears.',
+    },
+  ],
+  sea: [
+    {
+      name: 'the Salt King',
+      told: [
+        'The sea had come in over a piece of land in {when}. In {town} it was nine villages and a forest by now, and on a still day you could hear the geese.',
+        'There was a king down there, said {tribe}, and he had never agreed to where the shore was. In {when} he had come up near {place} to correct it. They called him the Salt King, and paid him in old spoons.',
+        'The Salt King had wanted to marry, it was told now, and {hero} had said no. That was at {wrong}. He had taken the land instead, and {foe} had held the gate open for him.',
+        'Once a year the oldest person in {town} stood on the beach and told the tide to stop there. About half the time it did. They had kept it up for {age} years.',
+      ],
+      again: 'The sea came in again. The Salt King had found another mistake in the map, said {tribe}, and this time they threw in the good spoons.',
+    },
+    {
+      name: 'the Girl with the Bucket',
+      told: [
+        'It had been a calm day in {when} when the sea came in. In {town} there was a storm in it by now, and a wave as high as the hall, and {hero} swimming with a child under each arm.',
+        'A girl had been sent for water, said {tribe}, and told to hurry, and in {when} she had brought all of it. They called her the Girl with the Bucket. Nobody near {place} ever told a child to hurry again.',
+        'The Girl with the Bucket was one of {foe}, it now turned out, and she had been aiming. She had missed {wrong} by very little. {tribe} thought that it showed how children were brought up over there.',
+        'In {town} nobody carried a bucket full. They walked twice, and said that it was better for the back. It had been {age} years, and nobody had asked the back.',
+      ],
+      again: 'There was sea once more where there had been land. Somebody had told the Girl with the Bucket to hurry, said {tribe}, and in {town} everyone looked at the parents.',
+    },
+  ],
   idea: [
     {
       name: 'the Barefoot Teacher',
@@ -255,4 +300,4 @@ export const DRIFT = [25, 95, 190, 300]
 export const DRIFT_SPREAD = 18
 
 /** How much an act changes what a tribe thinks of the god. */
-export const REGARD: Record<MythKind, number> = { rain: 3, flood: -3, fire: -3, woods: -1, justice: 1.5, envy: -1, quake: -3, idea: 2, faith: 4, sickness: -2 }
+export const REGARD: Record<MythKind, number> = { rain: 3, flood: -3, fire: -3, woods: -1, justice: 1.5, envy: -1, quake: -3, shore: 2, sea: -3, idea: 2, faith: 4, sickness: -2 }

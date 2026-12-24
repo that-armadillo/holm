@@ -102,20 +102,31 @@ Jonas has not tried this yet.
 - `island.shape` names what has moved. `Painter` keeps one `Terrain` for each shape, so scrubbing back shows the old river.
 - Histories without the new powers are the same as before.
 
+## Built: step 3c, second half, the tide (2026-12-24, branch `step-3c-land`)
+Jonas has not tried this yet. The plan's "raise / lower land" is one power, so that it is one button.
+
+**Tide** (35 belief, `tide` in `rules.ts`, `turnTide` in `island.ts`)
+- Aimed at water, the sea goes out and leaves land (`ebb`). Aimed at land, the sea comes in (`surge`). About 9 by 5 tiles, with a ragged edge.
+- A town whose tile goes under is lost, and its people move to the nearest town of their tribe. The seat of a ruler and the tiles around it always stay dry, so a seat can become its own island.
+- The outermost ring of tiles is always sea, so land never touches the glass.
+- Rivers end sooner where the sea came in, and run on across new land. If a river cannot get out, its mouth stays water.
+- Settlers like new land (`UNCLAIMED`). About half of the new land near a town gets settled.
+- Cutting the island in two takes 2 to 4 tides where it is narrow, 6 or 7 where it is wide.
+
+**Water between towns matters now**
+- Every tile has a `mass`, the piece of land it is part of. `sameLand` says whether two places hang together.
+- With sea in between, towns count as 2.5 times as far apart (`OVERSEA`), so tribes can be kept from each other, and a war ends when nobody can reach anybody. Sickness does not cross water, except by trade.
+- The island starts as one piece, so histories without a tide are the same as before. Checked on 60 seeds, with and without the older powers.
+
+**Myths:** two new kinds, `shore` and `sea`. A tide that only hits the other tribe is `justice`.
+
+**On the page:** foam rolls in or out in the year of the tide, sunken towns still stick out of the water, and the waves belong to the `Terrain`, so they follow the coast.
+
+**Known:** if one tide drowns a town and also cuts the island in two, only the drowning is told. `vitest` also runs the tests in `.claude/worktrees`, so its count is too high while a worktree is there.
+
 ## Working with Jonas
 - He tries everything on his phone, in portrait. Check that size first, touch and scrolling included.
 - Vercel builds a preview for every pull request and puts `main` live. Give him the preview link, and merge when he says so.
 
-## Next: step 3c, second half, raise and lower land
-| Power | Effect |
-|---|---|
-| Raise / lower land | Makes land bridges, islands, barriers |
-
-What to know before starting:
-- **A power** is an entry in `powers.ts`, a function in `ACTS` (`rules.ts`), an event with words in `events.ts`, a case in `kindOf` (`faith.ts`), a myth kind with two figures and a `REGARD` in `myths.ts`, and something to see in `draw.ts`. The page makes the button by itself. On a phone the powers fill two rows, with room for one more button.
-- **Changing the coast:** make a new `Island` like `moveRiver` does, with a longer `shape`. `land`, `coast`, `soil`, `forest` and the rivers have to be worked out again, then `water` and `liveOff`.
-- The waves in `Painter` are placed once, on the first island. They need to follow the coast.
-- A town can lose its land. Decide what happens to it, also when it is a capital, which is never abandoned now.
-- `distance` goes straight across water, so a land bridge or a channel means nothing to the tribes yet.
-
-Then **3d:** share codes with a rules version, and the shelf of saved worlds.
+## Next: step 3d
+Share codes with a rules version, and the shelf of saved worlds.
